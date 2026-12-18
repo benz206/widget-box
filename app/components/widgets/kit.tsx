@@ -129,6 +129,30 @@ export function WidgetMessage({ children }: { children: React.ReactNode }) {
   );
 }
 
+type BoundaryProps = { resetKeys: unknown[]; children: React.ReactNode };
+type BoundaryState = { failed: boolean; resetKeys: unknown[] };
+
+export class WidgetBoundary extends React.Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { failed: false, resetKeys: this.props.resetKeys };
+
+  static getDerivedStateFromError(): Partial<BoundaryState> {
+    return { failed: true };
+  }
+
+  static getDerivedStateFromProps(
+    props: BoundaryProps,
+    state: BoundaryState
+  ): Partial<BoundaryState> | null {
+    const changed = props.resetKeys.some((key, i) => !Object.is(key, state.resetKeys[i]));
+    return changed ? { failed: false, resetKeys: props.resetKeys } : null;
+  }
+
+  render() {
+    if (this.state.failed) return <WidgetMessage>This widget hit an error.</WidgetMessage>;
+    return this.props.children;
+  }
+}
+
 export function WidgetSkeleton() {
   return (
     <div className="flex h-full w-full animate-pulse flex-col justify-between">
