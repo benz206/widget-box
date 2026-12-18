@@ -114,8 +114,9 @@ function sampleGlow(url: string): Promise<string | null> {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = url;
-  return img.decode().then(
-    () => {
+  return img
+    .decode()
+    .then(() => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 16;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -136,9 +137,8 @@ function sampleGlow(url: string): Promise<string | null> {
       const glow = `0 8px 22px -6px hsl(${h} ${Math.max(s, 40)}% 50% / 0.65)`;
       albumGlows.set(url, glow);
       return glow;
-    },
-    () => null
-  );
+    })
+    .catch(() => null);
 }
 
 function toHueSaturation(r: number, g: number, b: number): [number, number] {
@@ -214,7 +214,7 @@ function Progress({ track, times }: { track: NowPlaying; times?: boolean }) {
         <div
           className="h-full rounded-full"
           style={{
-            width: `${(progress / track.durationMs) * 100}%`,
+            width: `${track.durationMs > 0 ? (progress / track.durationMs) * 100 : 0}%`,
             background: ACCENT,
           }}
         />
@@ -262,6 +262,7 @@ function SpotifyView({ size }: WidgetViewProps) {
     return (
       <div className="flex h-full w-full flex-col justify-between gap-2">
         <Art track={track} className="h-14" />
+        {!track.playing && <span className="sr-only">Paused</span>}
         <Titles track={track} />
         <Progress track={track} />
       </div>
@@ -286,6 +287,7 @@ function SpotifyView({ size }: WidgetViewProps) {
       <div className="min-h-0 flex-1">
         <Art track={track} className="h-full" />
       </div>
+      {!track.playing && <span className="sr-only">Paused</span>}
       <Titles track={track} large />
       <Progress track={track} times />
     </div>

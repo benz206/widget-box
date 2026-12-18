@@ -143,6 +143,7 @@ function AmbientView({ instanceId, size, config }: WidgetViewProps) {
                 e.stopPropagation();
                 choose(id);
               }}
+              aria-pressed={id === sound}
               className="press focus-ring truncate rounded-full px-2.5 py-1.5 text-[12px] font-medium"
               style={
                 id === sound && playing

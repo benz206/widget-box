@@ -1,5 +1,6 @@
 import { getWidgetById, resolveConfig } from "@/lib/widgets/registry";
 import { WIDGET_SIZES, type WidgetSize } from "@/lib/widgets/types";
+import { WidgetBoundary } from "./kit";
 
 const GAP = 16;
 
@@ -41,11 +42,13 @@ export default function TilePreview({
         style={{ background: "var(--tile-highlight)" }}
       />
       <div className="relative h-full w-full" inert>
-        <View
-          instanceId={`preview:${widgetId}:${size}`}
-          size={size}
-          config={resolveConfig(widgetId, config ?? {})}
-        />
+        <WidgetBoundary resetKeys={[widgetId, size, config]}>
+          <View
+            instanceId={`preview:${widgetId}:${size}`}
+            size={size}
+            config={resolveConfig(widgetId, config ?? {})}
+          />
+        </WidgetBoundary>
       </div>
     </div>
   );
