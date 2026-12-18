@@ -3,6 +3,7 @@ const STORE = "uploads";
 const MAX_EDGE = 3840;
 const THUMB_WIDTH = 400;
 const QUALITY = 0.9;
+const NEUTRAL_COLOR = "#1c1c1e";
 
 export type UploadPhoto = {
   kind: "upload";
@@ -99,13 +100,16 @@ function draw(bitmap: ImageBitmap, width: number, height: number) {
 function averageColor(context: OffscreenCanvasRenderingContext2D, width: number, height: number): string {
   const { data } = context.getImageData(0, 0, width, height);
   const sums = [0, 0, 0];
+  let opacity = 0;
   for (let i = 0; i < data.length; i += 4) {
-    sums[0] += data[i];
-    sums[1] += data[i + 1];
-    sums[2] += data[i + 2];
+    const alpha = data[i + 3];
+    sums[0] += data[i] * alpha;
+    sums[1] += data[i + 1] * alpha;
+    sums[2] += data[i + 2] * alpha;
+    opacity += alpha;
   }
-  const pixels = data.length / 4;
-  return `#${sums.map((sum) => Math.round(sum / pixels).toString(16).padStart(2, "0")).join("")}`;
+  if (opacity === 0) return NEUTRAL_COLOR;
+  return `#${sums.map((sum) => Math.round(sum / opacity).toString(16).padStart(2, "0")).join("")}`;
 }
 
 async function decodeImage(file: File): Promise<ImageBitmap> {
