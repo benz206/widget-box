@@ -40,6 +40,8 @@ function photoLabel(photo: BackdropPhoto) {
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
+const photoCount = (count: number) => `${count} photo${count === 1 ? "" : "s"}`;
+
 type PhotoSrc = { state: "loading" } | { state: "ready"; src: string } | { state: "broken" };
 
 function usePhotoSrc(photo: BackdropPhoto, size: UploadPart): PhotoSrc {
@@ -136,6 +138,7 @@ function PhotoPreview({
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
+  const [stepped, setStepped] = useState(false);
   const label = photoLabel(photo);
   const iconButton = buttonClass({ variant: "secondary", iconOnly: true });
 
@@ -143,6 +146,11 @@ function PhotoPreview({
     ref.current?.showModal();
     closeRef.current?.focus();
   }, []);
+
+  const step = (delta: number) => {
+    setStepped(true);
+    onStep(delta);
+  };
 
   return createPortal(
     <dialog
@@ -157,8 +165,8 @@ function PhotoPreview({
       }}
       onKeyDown={(e) => {
         if (confirming || photos.length < 2) return;
-        if (e.key === "ArrowLeft") onStep(-1);
-        if (e.key === "ArrowRight") onStep(1);
+        if (e.key === "ArrowLeft") step(-1);
+        if (e.key === "ArrowRight") step(1);
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -170,7 +178,7 @@ function PhotoPreview({
               type="button"
               aria-label="Previous photo"
               title="Previous photo"
-              onClick={() => onStep(-1)}
+              onClick={() => step(-1)}
               className="photo-preview-step focus-ring"
               data-side="previous"
             >
@@ -180,7 +188,7 @@ function PhotoPreview({
               type="button"
               aria-label="Next photo"
               title="Next photo"
-              onClick={() => onStep(1)}
+              onClick={() => step(1)}
               className="photo-preview-step focus-ring"
               data-side="next"
             >
@@ -222,6 +230,9 @@ function PhotoPreview({
           </Button>
         </div>
       </div>
+      <p role="status" className="sr-only">
+        {stepped && `Photo ${index + 1} of ${photos.length}, ${label}`}
+      </p>
       {confirming && (
         <ConfirmDialog
           title="Delete this photo?"
@@ -247,6 +258,7 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
   const [dragging, setDragging] = useState(false);
   const [adding, setAdding] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const adds = useRef(Promise.resolve());
@@ -268,10 +280,13 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
 
   const addFiles = async (files: File[]) => {
     setAdding(true);
+    setStatus(`Adding ${photoCount(files.length)}…`);
     const failed: string[] = [];
     for (const file of files) {
       await addUpload(file).catch((error: unknown) => failed.push(errorMessage(error, `${file.name} couldn't be added.`)));
     }
+    const added = `Added ${photoCount(files.length - failed.length)}.`;
+    setStatus(failed.length ? `${added} ${failed.length} couldn't be added.` : added);
     setErrors((previous) => [...previous, ...failed]);
     setAdding(false);
   };
@@ -298,7 +313,7 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
           My photos
           {photos.length > 0 && <span className="tabular font-normal text-secondary"> {photos.length}</span>}
         </h4>
-        <Button ref={addRef} size="sm" disabled={adding} onClick={() => inputRef.current?.click()}>
+        <Button ref={addRef} size="sm" aria-disabled={adding} onClick={() => !adding && inputRef.current?.click()}>
           <Icon name="plus" size={13} />
           {adding ? "Adding…" : "Add photos"}
         </Button>
@@ -363,6 +378,9 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
           </>
         )}
       </div>
+      <p role="status" className="sr-only">
+        {status}
+      </p>
       {errors.length > 0 && (
         <div role="alert" className="callout mt-3" data-tone="negative">
           <Icon name="alert" size={14} />
