@@ -44,13 +44,14 @@ function readTokens(): Tokens | null {
 }
 
 function writeTokens(tokens: Tokens | null) {
+  const wasConnected = isConnected();
   try {
     if (tokens) localStorage.setItem(KEY, JSON.stringify(tokens));
     else localStorage.removeItem(KEY);
   } catch {
     return;
   }
-  window.dispatchEvent(new Event(CHANGED_EVENT));
+  if (wasConnected !== (tokens !== null)) window.dispatchEvent(new Event(CHANGED_EVENT));
 }
 
 export function isConnected(): boolean {
@@ -62,7 +63,9 @@ export function disconnectSpotify(): void {
 }
 
 export function onConnectionChange(listener: () => void): () => void {
-  const onStorage = (e: StorageEvent) => e.key === KEY && listener();
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY && (e.oldValue === null) !== (e.newValue === null)) listener();
+  };
   window.addEventListener(CHANGED_EVENT, listener);
   window.addEventListener("storage", onStorage);
   return () => {
