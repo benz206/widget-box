@@ -14,10 +14,12 @@ const LOCATION_WIDGETS = ["system.weather", "system.astronomy"];
 
 export default function StepPreferences({
   prefs,
+  timezoneValid,
   onChange,
   selected,
 }: {
   prefs: Prefs;
+  timezoneValid: boolean;
   onChange: (patch: Partial<Prefs>) => void;
   selected: string[];
 }) {
@@ -42,11 +44,21 @@ export default function StepPreferences({
           />
         </Field>
 
-        <Field label="Timezone" hint={`Detected: ${detected}`}>
+        <Field
+          label="Timezone"
+          hint={
+            timezoneValid ? (
+              `Detected: ${detected}`
+            ) : (
+              <span className="text-negative">Not a timezone. Use a name like {detected}.</span>
+            )
+          }
+        >
           <input
             type="text"
             className="input"
             placeholder={detected}
+            aria-invalid={!timezoneValid}
             value={prefs.timezone}
             onChange={(e) => onChange({ timezone: e.target.value })}
           />

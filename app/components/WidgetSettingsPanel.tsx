@@ -60,6 +60,7 @@ export default function WidgetSettingsPanel({
 
   if (!definition) return null;
   const sizes = definition.meta.sizes;
+  const close = () => panelRef.current?.hidePopover();
 
   // Portalled to the body: while the dashboard is in edit mode the tile's
   // contents are inert, and a popover nested inside would inherit that.
@@ -89,7 +90,7 @@ export default function WidgetSettingsPanel({
             {CATEGORY_LABELS[definition.meta.category]}
           </p>
         </div>
-        <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Close">
+        <Button variant="ghost" size="sm" iconOnly onClick={close} aria-label="Close">
           <Icon name="xmark" size={14} />
         </Button>
       </header>
@@ -122,7 +123,7 @@ export default function WidgetSettingsPanel({
           variant="danger"
           onClick={() => {
             onRemove();
-            onClose();
+            close();
           }}
         >
           <Icon name="trash" size={14} />
@@ -132,7 +133,7 @@ export default function WidgetSettingsPanel({
           size="sm"
           onClick={() => {
             onDuplicate();
-            onClose();
+            close();
           }}
         >
           <Icon name="duplicate" size={14} />
