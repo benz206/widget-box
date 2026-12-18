@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 import {
+  dayKey,
   formatClock,
   ProgressRing,
   TapButton,
@@ -21,6 +22,7 @@ type Timer = {
   /** Untouched since the last reset, so it tracks the configured length. */
   pristine: boolean;
   completed: number;
+  completedDay?: string;
 };
 
 function minutesOf(config: Record<string, unknown>, key: string, fallback: number) {
@@ -41,7 +43,7 @@ function PomodoroView({ instanceId, size, config }: WidgetViewProps) {
   });
 
   const running = timer.endsAt !== null;
-  const now = useNow(running ? 500 : null);
+  const now = useNow(running ? 500 : 60_000);
   const totalMs = timer.mode === "focus" ? focusMs : breakMs;
   // A pristine timer follows the configured length, so editing the interval in
   // settings is reflected immediately.
@@ -60,12 +62,15 @@ function PomodoroView({ instanceId, size, config }: WidgetViewProps) {
     setTimer((prev) => {
       const next = prev.mode === "focus" ? "break" : "focus";
       const length = next === "focus" ? focusMs : breakMs;
+      const day = dayKey(new Date());
+      const completedToday = prev.completedDay === day ? prev.completed : 0;
       return {
         mode: next,
         endsAt: Date.now() + length,
         remainingMs: length,
         pristine: false,
-        completed: prev.completed + (prev.mode === "focus" ? 1 : 0),
+        completed: completedToday + (prev.mode === "focus" ? 1 : 0),
+        completedDay: day,
       };
     });
   }, [running, remaining, focusMs, breakMs, setTimer]);
@@ -97,6 +102,7 @@ function PomodoroView({ instanceId, size, config }: WidgetViewProps) {
     }));
   }, [setTimer, focusMs, breakMs]);
 
+  const sessions = now && timer.completedDay === dayKey(now) ? timer.completed : 0;
   const color = timer.mode === "focus" ? FOCUS : BREAK;
   const progress = 1 - remaining / totalMs;
   const clock = formatClock(remaining / 1000);
@@ -163,7 +169,7 @@ function PomodoroView({ instanceId, size, config }: WidgetViewProps) {
         {size === "large" && (
           <div className="mt-1">
             <div className="text-[11px] font-medium text-tertiary">
-              {timer.completed} session{timer.completed === 1 ? "" : "s"} today
+              {sessions} session{sessions === 1 ? "" : "s"} today
             </div>
             <div className="mt-1.5 flex gap-1">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -171,7 +177,7 @@ function PomodoroView({ instanceId, size, config }: WidgetViewProps) {
                   key={i}
                   className="h-1.5 w-1.5 rounded-full"
                   style={{
-                    background: i < timer.completed ? FOCUS : "var(--fill-secondary)",
+                    background: i < sessions ? FOCUS : "var(--fill-secondary)",
                   }}
                 />
               ))}
