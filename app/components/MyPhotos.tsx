@@ -243,6 +243,20 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
   const adds = useRef(Promise.resolve());
   const previewIndex = photos.findIndex((photo) => photo.id === previewId);
 
+  useEffect(() => {
+    const block = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, []);
+
   const addFiles = async (files: File[]) => {
     setAdding(true);
     const failed: string[] = [];
