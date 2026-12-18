@@ -6,6 +6,7 @@ import StepFinish from "@/app/components/setup/StepFinish";
 import StepPreferences, { type Prefs } from "@/app/components/setup/StepPreferences";
 import StepPreset, { type PresetId } from "@/app/components/setup/StepPreset";
 import StepWelcome from "@/app/components/setup/StepWelcome";
+import { isTimeZone } from "@/app/components/setup/timeZone";
 import {
   createEmptyDashboard,
   createInstance,
@@ -81,7 +82,8 @@ export default function Setup({ onClose }: { onClose: () => void }) {
     ref.current?.showModal();
   }, []);
 
-  const canContinue = step !== 1 || selected.length > 0;
+  const timezoneValid = !prefs.timezone || isTimeZone(prefs.timezone);
+  const canContinue = (step !== 1 || selected.length > 0) && (step !== 2 || timezoneValid);
 
   const finish = () => {
     actions.replaceState({
@@ -188,6 +190,7 @@ export default function Setup({ onClose }: { onClose: () => void }) {
               {step === 2 && (
                 <StepPreferences
                   prefs={prefs}
+                  timezoneValid={timezoneValid}
                   onChange={(patch) => setPrefs((prev) => ({ ...prev, ...patch }))}
                   selected={selected}
                 />
