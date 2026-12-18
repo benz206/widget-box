@@ -48,13 +48,13 @@ export default function Setup({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [presetId, setPresetId] = useState<PresetId | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [prefs, setPrefs] = useState<Prefs>({
-    displayName: "",
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    hour12: true,
-    weatherCity: "San Francisco",
-    units: "c",
-  });
+  const [prefs, setPrefs] = useState<Prefs>(() => ({
+    displayName: state?.preferences.displayName ?? "",
+    timezone: state?.preferences.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    hour12: state?.preferences.hour12 ?? true,
+    weatherCity: state?.preferences.weatherCity ?? "San Francisco",
+    units: state?.preferences.units ?? "c",
+  }));
 
   // Lay the chosen widgets out up front, so the summary can report what fit.
   const layout = useMemo(() => {
@@ -90,6 +90,7 @@ export default function Setup({ onClose }: { onClose: () => void }) {
       ...createEmptyDashboard(),
       setupComplete: true,
       preferences: {
+        ...state?.preferences,
         displayName: prefs.displayName || undefined,
         timezone: prefs.timezone || undefined,
         hour12: prefs.hour12,
