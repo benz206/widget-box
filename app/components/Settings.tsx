@@ -421,6 +421,7 @@ export default function Settings({
               <section>
                 <h4 className="drawer-section-title">Appearance</h4>
                 <Segmented
+                  label="Appearance"
                   options={APPEARANCES}
                   value={appearance}
                   onChange={(next) => {

@@ -8,12 +8,14 @@ export default function Segmented<T extends string>({
   value,
   onChange,
   size = "md",
+  label,
   className,
 }: {
   options: Option<T>[];
   value: T;
   onChange: (value: T) => void;
   size?: "sm" | "md";
+  label?: string;
   className?: string;
 }) {
   const name = useId();
@@ -21,6 +23,7 @@ export default function Segmented<T extends string>({
   return (
     <div
       role="radiogroup"
+      aria-label={label}
       className={`inline-flex gap-0.5 rounded-control bg-fill p-0.5 ${className ?? ""}`}
     >
       {options.map((option) => (
