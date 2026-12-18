@@ -26,7 +26,7 @@ function ActivityView({ instanceId, size, config }: WidgetViewProps) {
   });
 
   // Yesterday's totals are not today's — the rings start empty each day.
-  const stale = Boolean(now) && saved.day !== dayKey(now!);
+  const stale = now !== null && saved.day !== dayKey(now);
   const progress: Progress = stale
     ? { day: now ? dayKey(now) : "", move: 0, exercise: 0, stand: 0 }
     : saved;
