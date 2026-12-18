@@ -198,9 +198,9 @@ function parsePhoto(value: unknown): BackdropPhoto | null {
   const { id, color, alt } = value;
   const kind = value.kind ?? "unsplash";
   if (kind === "upload") {
-    const { addedAt, width, height } = value;
-    if (!isNumber(addedAt) || !isNumber(width) || !isNumber(height)) return null;
-    return { kind, id, color, alt, addedAt, width, height };
+    const { addedAt } = value;
+    if (!isNumber(addedAt)) return null;
+    return { kind, id, color, alt, addedAt };
   }
   if (kind !== "unsplash") return null;
   const { raw, author, authorUrl, downloadUrl, location } = value;

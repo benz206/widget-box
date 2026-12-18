@@ -14,8 +14,6 @@ export type UploadPhoto = {
   color: string;
   alt: string;
   addedAt: number;
-  width: number;
-  height: number;
 };
 
 type UploadBlobs = { full: Blob; thumb: Blob };
@@ -143,8 +141,6 @@ export async function prepareUpload(file: File): Promise<{ photo: UploadPhoto; b
         color: averageColor(thumb.context, thumbWidth, thumbHeight),
         alt: file.name.replace(/\.[^.]+$/, "") || "Your photo",
         addedAt: Date.now(),
-        width,
-        height,
       },
       blobs: { full, thumb: await thumb.canvas.convertToBlob({ type: "image/webp", quality: QUALITY }) },
     };

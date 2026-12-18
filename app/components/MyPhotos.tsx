@@ -14,16 +14,18 @@ import Button, { buttonClass } from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Icon from "./ui/Icon";
 import { photoPage, UNSPLASH_ENABLED } from "@/lib/api/unsplash";
-import { UPLOAD_TYPES, uploadUrl, type UploadPart } from "@/lib/storage/uploads";
+import { UPLOAD_TYPES, uploadUrl } from "@/lib/storage/uploads";
 
-const UNSPLASH_SIZES: Record<UploadPart, Record<string, string>> = {
+type PhotoSize = "thumb" | "full";
+
+const UNSPLASH_SIZES: Record<PhotoSize, Record<string, string>> = {
   thumb: { w: "320", h: "200", fit: "crop", q: "70", fm: "avif" },
   full: { w: "2000", fit: "max", q: "80", fm: "avif" },
 };
 
-const addedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const addedDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function unsplashSrc(raw: string, size: UploadPart) {
+function unsplashSrc(raw: string, size: PhotoSize) {
   const url = new URL(raw);
   for (const [key, value] of Object.entries(UNSPLASH_SIZES[size])) url.searchParams.set(key, value);
   return url.toString();
@@ -44,7 +46,7 @@ const photoCount = (count: number) => `${count} photo${count === 1 ? "" : "s"}`;
 
 type PhotoSrc = { state: "loading" } | { state: "ready"; src: string } | { state: "broken" };
 
-function usePhotoSrc(photo: BackdropPhoto, size: UploadPart): PhotoSrc {
+function usePhotoSrc(photo: BackdropPhoto, size: PhotoSize): PhotoSrc {
   const { kind, id } = photo;
   const [loaded, setLoaded] = useState<{ key: string; src: PhotoSrc } | null>(null);
   const removeMissing = useEffectEvent(() => removeMyPhoto(photo));
@@ -82,7 +84,7 @@ function PhotoImage({
   className,
 }: {
   photo: BackdropPhoto;
-  size: UploadPart;
+  size: PhotoSize;
   alt: string;
   className?: string;
 }) {
