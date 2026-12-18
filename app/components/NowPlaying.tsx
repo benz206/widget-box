@@ -9,7 +9,13 @@ function Card({ track, visibility }: { track: Track; visibility: CornerVisibilit
   const Root = track.url ? "a" : "div";
   return (
     <Root
-      {...(track.url && { href: track.url, target: "_blank", rel: "noopener noreferrer", title: "Open in Spotify" })}
+      {...(track.url && {
+        href: track.url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        title: "Open in Spotify",
+        "aria-label": `${track.title} by ${track.artist}, open in Spotify`,
+      })}
       className="now-playing corner-card material squircle animate-fade-in focus-ring"
       data-paused={track.playing ? undefined : true}
       data-visibility={visibility}

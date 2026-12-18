@@ -562,6 +562,7 @@ html { container-type: scroll-state; }
 .now-playing {
   right: 16px; gap: 12px; width: min(340px, calc(50vw - 24px)); padding: 8px 14px 8px 8px; overflow: hidden;
 }
+.now-playing:hover { transform: none; }
 .now-playing :is(img, .now-playing-art) {
   width: 56px; height: 56px; flex-shrink: 0; object-fit: cover; background: var(--fill);
   border-radius: max(4px, calc(var(--radius-tile) - 7px)); transition: filter 300ms linear;
@@ -785,6 +786,7 @@ html { container-type: scroll-state; }
   .hide-sm { display: none; }
   .backdrop-credit { left: 12px; bottom: 12px; max-width: calc(100vw - 24px); }
   .now-playing { right: 12px; bottom: 56px; width: min(300px, calc(100vw - 24px)); }
+  .newtab:has(> .now-playing) { padding-bottom: 152px; }
 
   .onboarding-body { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 16px 64px; }
   .stepper ol { position: static; flex-direction: row; gap: 12px; }
