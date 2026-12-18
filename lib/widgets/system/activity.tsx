@@ -1,4 +1,5 @@
 import {
+  dayKey,
   ProgressRing,
   TapButton,
   useNow,
@@ -15,8 +16,6 @@ const RINGS = [
 
 type Progress = { day: string; move: number; exercise: number; stand: number };
 
-const today = (now: Date) => now.toISOString().slice(0, 10);
-
 function ActivityView({ instanceId, size, config }: WidgetViewProps) {
   const now = useNow(60_000);
   const [saved, setSaved] = useWidgetState<Progress>(instanceId, "progress", {
@@ -27,13 +26,13 @@ function ActivityView({ instanceId, size, config }: WidgetViewProps) {
   });
 
   // Yesterday's totals are not today's — the rings start empty each day.
-  const stale = Boolean(now) && saved.day !== today(now!);
+  const stale = Boolean(now) && saved.day !== dayKey(now!);
   const progress: Progress = stale
-    ? { day: now ? today(now) : "", move: 0, exercise: 0, stand: 0 }
+    ? { day: now ? dayKey(now) : "", move: 0, exercise: 0, stand: 0 }
     : saved;
 
   const add = (key: (typeof RINGS)[number]["key"], step: number) => {
-    setSaved({ ...progress, day: now ? today(now) : progress.day, [key]: progress[key] + step });
+    setSaved({ ...progress, day: now ? dayKey(now) : progress.day, [key]: progress[key] + step });
   };
 
   const goalOf = (ring: (typeof RINGS)[number]) => {
