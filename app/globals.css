@@ -345,12 +345,12 @@ html { container-type: scroll-state; }
 @container scroll-state(scrollable: y) {
   .newtab { padding-bottom: 96px; }
 }
-.newtab-tools { position: fixed; top: 16px; right: 16px; z-index: 40; display: flex; gap: 8px; transition: opacity 240ms linear; }
+.newtab-tools { position: fixed; top: 16px; right: 16px; z-index: 40; display: flex; gap: 8px; }
 .newtab-tools > * { animation: rise-in 600ms var(--ease-out-ios) 200ms backwards; }
 .glass-btn {
   display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--separator); border-radius: 50%;
   color: var(--label); box-shadow: var(--tile-shadow);
-  transition: background-color 160ms linear, transform 260ms var(--ease-out-ios);
+  transition: opacity 240ms linear, background-color 160ms linear, transform 260ms var(--ease-out-ios);
 }
 .glass-btn:hover, .glass-btn[aria-pressed="true"] { background: var(--elevated-hover); transform: translateY(-1px); }
 .glass-btn:active { transform: scale(0.92); }
@@ -499,8 +499,12 @@ html { container-type: scroll-state; }
   transition: opacity 240ms linear, background-color 240ms linear, transform 260ms var(--ease-ios), box-shadow 260ms var(--ease-ios);
 }
 .corner-card:hover { transform: translateY(-2px); box-shadow: var(--tile-shadow-lifted); }
-[data-visibility="faint"]:not(:hover, :focus-visible, :has(:focus-visible)) { opacity: 0.35; }
-[data-visibility="hidden"]:not(:hover, :focus-visible, :has(:focus-visible)) { opacity: 0; }
+@media (hover: hover) {
+  .corner-card[data-visibility="faint"]:not(:hover, :focus-visible, :has(:focus-visible)),
+  .newtab-tools[data-visibility="faint"]:not(:hover, :has(:focus-visible)) > * { opacity: 0.35; }
+  .corner-card[data-visibility="hidden"]:not(:hover, :focus-visible, :has(:focus-visible)),
+  .newtab-tools[data-visibility="hidden"]:not(:hover, :has(:focus-visible)) > * { opacity: 0; }
+}
 
 .backdrop-credit {
   left: 16px; gap: 2px; height: 32px; max-width: calc(50vw - 24px); padding: 0 10px 0 3px;
