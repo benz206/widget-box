@@ -41,6 +41,12 @@ type Motion = "still" | "drift" | "parallax";
 
 export type BackdropPhoto = UnsplashPhoto | UploadPhoto;
 
+type CreditVisibility = Exclude<CornerVisibility, "hidden">;
+
+export const CREDIT_VISIBILITIES: { value: CreditVisibility; label: string }[] = CORNER_VISIBILITIES.flatMap((option) =>
+  option.value === "hidden" ? [] : [{ value: option.value, label: option.label }]
+);
+
 export const BACKDROP_FREQUENCIES: { value: Frequency; label: string }[] = [
   { value: "quarter", label: "Every 15 minutes" },
   { value: "hour", label: "Every hour" },
@@ -60,7 +66,7 @@ export type BackdropSettings = {
   motion: Motion;
   dim: number;
   blur: number;
-  credit: CornerVisibility;
+  credit: CreditVisibility;
   myPhotosOnly: boolean;
   downloadSize: DownloadSize;
   cardFavorite: boolean;
@@ -85,6 +91,20 @@ const DEFAULT_SETTINGS: BackdropSettings = {
   cardOpen: true,
 };
 
+function readCredit(saved: unknown): CreditVisibility {
+  switch (saved) {
+    case "always":
+    case "shown":
+      return "always";
+    case "faint":
+    case "hover":
+    case "hidden":
+      return "faint";
+    default:
+      return DEFAULT_SETTINGS.credit;
+  }
+}
+
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 
@@ -98,7 +118,7 @@ function readSettings(): BackdropSettings {
       motion: BACKDROP_MOTIONS.some((m) => m.value === saved.motion) ? saved.motion : DEFAULT_SETTINGS.motion,
       dim: clamp(saved.dim, 0, 80, DEFAULT_SETTINGS.dim),
       blur: clamp(saved.blur, 0, 24, DEFAULT_SETTINGS.blur),
-      credit: CORNER_VISIBILITIES.some((c) => c.value === saved.credit) ? saved.credit : DEFAULT_SETTINGS.credit,
+      credit: readCredit(saved.credit),
       myPhotosOnly:
         typeof saved.myPhotosOnly === "boolean"
           ? saved.myPhotosOnly

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import {
   BACKDROP_FREQUENCIES,
   BACKDROP_MOTIONS,
+  CREDIT_VISIBILITIES,
   refreshPhotos,
   showNextPhoto,
   useMyPhotos,
@@ -85,7 +86,7 @@ const TOOLS_VISIBILITY_FIELDS: ConfigField[] = [
 ];
 
 const CREDIT_VISIBILITY_FIELDS: ConfigField[] = [
-  { kind: "select", key: "credit", label: "Photo card, bottom left", options: CORNER_VISIBILITIES },
+  { kind: "select", key: "credit", label: "Photo card, bottom left", options: CREDIT_VISIBILITIES },
 ];
 
 const NOW_PLAYING_VISIBILITY_FIELDS: ConfigField[] = [
