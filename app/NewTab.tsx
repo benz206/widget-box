@@ -334,12 +334,13 @@ export default function NewTab() {
 
   const onDragEnd = useCallback(
     () => {
-      if (activeId && preview && !previewBlocked) {
-        actions.updateInstance(activeId, { position: preview });
+      const to = drop.current;
+      if (activeId && to && !to.blocked) {
+        actions.updateInstance(activeId, { position: to.position });
       }
       onDragCancel();
     },
-    [activeId, preview, previewBlocked, actions, onDragCancel]
+    [activeId, actions, onDragCancel]
   );
 
   // ── Instance actions ────────────────────────────────────────────────────
