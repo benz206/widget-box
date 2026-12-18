@@ -40,8 +40,8 @@ and open a new tab. A short setup picks a starter layout.
 Two widgets need a key of your own:
 
 - **Photos:** create an app at <https://unsplash.com/developers> and paste its
-  access key into **Settings → Background**. Without one the page shows a
-  plain gradient.
+  access key into **Settings → Background**. Without one, add photos of your
+  own under **My photos** there; with neither, the page shows a plain gradient.
 - **Spotify:** create an app at <https://developer.spotify.com/dashboard>, add
   the redirect URI shown in **Settings → Spotify**
   (`https://ppokcfoigaijomaclaemoomjoeleaoak.chromiumapp.org/` for the store
@@ -125,8 +125,8 @@ readable message inside the tile rather than to an empty box.
 ## Backdrop
 
 Photos come from [Unsplash](https://unsplash.com) using the access key from
-Settings (or `.env.local`). Without a key the page falls back to the plain
-gradient.
+Settings (or `.env.local`). Without a key it rotates through the photos you
+add yourself, or falls back to the plain gradient when there are none.
 
 `lib/api/unsplash.ts` asks for 30 random landscape photos at a time — from a
 curated topic, a mix, or your own search — and keeps them as a queue in
@@ -136,9 +136,11 @@ screen and the next two are stored in Cache Storage, so opening a tab reads them
 from disk rather than the network; anything else is pruned. The queue refills in
 the background when it runs low.
 
-The ♥ by the credit saves the photo on screen to favorites (kept in
-`localStorage`), and **Your favorites** as the photo source shuffles through
-them without calling Unsplash at all.
+The ♥ by the credit saves the photo on screen to **My photos** (kept in
+`localStorage`), next to images you add from your computer, which are stored
+in IndexedDB and downscaled past 3840 px. **Only show my photos** shuffles
+through them without calling Unsplash at all, and picking one in Settings opens
+a full-size preview.
 
 Settings also cover motion (a slow drift, optionally following the pointer),
 dim, and blur, plus widget opacity and frost. **Next photo** and the ↻ by the
@@ -153,7 +155,7 @@ whenever a photo is shown.
 
 ## Spotify
 
-The Spotify widget and the bottom-right "now playing" line read
+The Spotify widget and the bottom-right "now playing" card read
 `/me/player/currently-playing` every 5 seconds while the tab is visible. Each
 user creates an app at <https://developer.spotify.com/dashboard>, adds the
 extension's `chromiumapp.org` redirect URI —
@@ -210,7 +212,8 @@ ship with it; `dist` is left alone.
 - `docs/privacy.md` is the privacy policy, served by GitHub Pages at
   <https://benz206.github.io/widget-box/privacy>.
 
-For each release, bump `version` in `public/manifest.json`, run
+For each release, bump `version` in both `public/manifest.json` and
+`package.json` (CI fails if they differ), run
 `bun run package`, upload the zip, and add a row to the version history, then
 submit it for review in the developer dashboard. Installed copies update
 themselves once it is approved.

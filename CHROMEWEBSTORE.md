@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Widget Box
 
-> Last Updated: 2026-11-13
+> Last Updated: 2026-12-17
 
 ## Store Listing
 
@@ -25,12 +25,12 @@ Battery, CPU, memory, network, and open-tab counts for this computer
 Spotify "now playing", if you connect your own Spotify account
 
 MAKE IT YOURS
-Drag widgets into place and pick a size for each one. Choose a centered, left-aligned, or split layout, light or dark appearance, and how often the background photo changes. Save photos you like to favorites and rotate through only those.
+Drag widgets into place and pick a size for each one. Choose a centered, left-aligned, or split layout, light or dark appearance, and how often the background photo changes. Save photos you like, add your own from your computer, and rotate through only those.
 
 HOW TO USE
 1. Install and open a new tab. A short setup lets you pick a starter layout.
 2. Click the add button to browse widgets and drop them onto the grid.
-3. Open Settings to add your Unsplash key for photos and adjust appearance.
+3. Open Settings to add your Unsplash key or your own photos, and adjust appearance.
 
 PRIVACY
 Your layout, notes, and settings are stored only in this browser. Widget Box has no account, no analytics, and no server of its own. Widgets request public data (weather, quotes, photos) directly from the services that provide it, and searches go to your default search engine.
@@ -95,7 +95,7 @@ English
 | User activity | No | — | — | No |
 | Website content | No | — | — | No |
 
-Notes, layout, favorites, API keys, and cached responses are kept in the browser's local storage and are never transmitted. The Tabs widget counts open tabs but does not read their URLs or titles.
+Notes, layout, saved photos, API keys, and cached responses are kept in the browser's local storage, and photos you add from your computer are kept in its IndexedDB storage. None of it is transmitted. The Tabs widget counts open tabs but does not read their URLs or titles.
 
 ### Data Use Certification
 - [x] Data is NOT sold to third parties
@@ -108,10 +108,12 @@ Notes, layout, favorites, API keys, and cached responses are kept in the browser
 
 ```
 Privacy Policy for Widget Box
-Last updated: 2026-11-12
+Last updated: 2026-12-17
 
 What data is stored
-Widget Box stores your dashboard layout, widget settings, notes, favorite photos, the API keys you enter, and cached widget data in your browser's local storage. Nothing is sent to the developer; Widget Box has no server, account system, or analytics.
+Widget Box stores your dashboard layout, widget settings, notes, the photos you save to My photos, the API keys you enter, and cached widget data in your browser's local storage. Nothing is sent to the developer; Widget Box has no server, account system, or analytics.
+
+Photos you add from your computer stay in this browser's storage. They are never uploaded or sent anywhere. Removing one from My photos deletes it.
 
 What is sent to third-party services
 Widgets request data directly from the services that provide it:
@@ -155,11 +157,12 @@ Questions about privacy: https://github.com/benz206/widget-box/issues
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
 | 0.1.0 | 2026-11-12 | Initial release | Published |
+| 0.2.0 | 2026-12-17 | My photos gallery with uploads and a full-size preview; photo downloads; corner visibility settings; larger Now Playing card; widget, Spotify sign-in, and setup fixes | Not submitted |
 
 ## Review Notes
 
 ### Known Issues / Limitations
-- Background photos need the user's own Unsplash access key unless one is built in; without it the page shows a plain gradient.
+- Background photos need the user's own Unsplash access key unless one is built in; without it the page shows only photos the user adds, or a plain gradient.
 - The Spotify widget needs the user's own Spotify developer app, with the published extension ID's `chromiumapp.org` redirect URI.
 - Upload `release/widget-box.zip` from `bun run package`; it has no `.env` keys and no manifest `key`, so the store assigns the published ID.
 
