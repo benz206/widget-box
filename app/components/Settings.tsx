@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import {
-  BACKDROP_CREDITS,
   BACKDROP_FREQUENCIES,
   BACKDROP_MOTIONS,
+  DownloadButton,
   refreshPhotos,
   showNextPhoto,
   showPhoto,
@@ -27,9 +27,16 @@ import {
 } from "@/lib/api/spotify";
 import { apiKey, saveApiKey } from "@/lib/storage/keys";
 import { useSpotifyConnected } from "@/lib/widgets/system/spotify";
-import { BACKDROP_TOPICS, CUSTOM_TOPIC, imageCacheStats, UNSPLASH_ENABLED } from "@/lib/api/unsplash";
+import {
+  BACKDROP_TOPICS,
+  CUSTOM_TOPIC,
+  DOWNLOAD_SIZES,
+  imageCacheStats,
+  photoPage,
+  UNSPLASH_ENABLED,
+} from "@/lib/api/unsplash";
 import { useUsage } from "@/lib/api/usage";
-import { DISPLAY_DEFAULTS, type DashboardPreferences } from "@/lib/storage/dashboard";
+import { CORNER_VISIBILITIES, DISPLAY_DEFAULTS, type DashboardPreferences } from "@/lib/storage/dashboard";
 import type { ConfigField } from "@/lib/widgets/types";
 
 const HEADER_FIELDS: ConfigField[] = [
@@ -64,7 +71,26 @@ const BACKDROP_FIELDS: ConfigField[] = [
   { kind: "select", key: "motion", label: "Motion", options: BACKDROP_MOTIONS },
   { kind: "range", key: "dim", label: "Dim", min: 0, max: 80, unit: "%" },
   { kind: "range", key: "blur", label: "Blur", min: 0, max: 24, unit: "px" },
-  { kind: "select", key: "credit", label: "Photo credit", options: BACKDROP_CREDITS },
+];
+
+const PHOTO_CARD_FIELDS: ConfigField[] = [
+  { kind: "toggle", key: "cardFavorite", label: "Favorite" },
+  { kind: "toggle", key: "cardNext", label: "Next photo" },
+  { kind: "toggle", key: "cardDownload", label: "Download" },
+  { kind: "toggle", key: "cardOpen", label: "Open on Unsplash" },
+  { kind: "select", key: "downloadSize", label: "Download size", options: DOWNLOAD_SIZES },
+];
+
+const TOOLS_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "toolsVisibility", label: "Buttons, top right", options: CORNER_VISIBILITIES },
+];
+
+const CREDIT_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "credit", label: "Photo card, bottom left", options: CORNER_VISIBILITIES },
+];
+
+const NOW_PLAYING_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "nowPlayingVisibility", label: "Now playing, bottom right", options: CORNER_VISIBILITIES },
 ];
 
 const NOW_PLAYING_FIELDS: ConfigField[] = [
@@ -221,6 +247,19 @@ function Favorites({ selected }: { selected: boolean }) {
                 >
                   <Icon name="xmark" size={11} />
                 </button>
+                <div className="favorite-actions">
+                  <a
+                    href={photoPage(photo)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open on Unsplash"
+                    aria-label={`Open photo by ${photo.author} on Unsplash`}
+                    className="favorite-action focus-ring"
+                  >
+                    <Icon name="external" size={12} />
+                  </a>
+                  <DownloadButton photo={photo} iconSize={12} className="favorite-action focus-ring" />
+                </div>
               </li>
             ))}
           </ul>
@@ -435,6 +474,18 @@ export default function Settings({
                 <ConfigForm fields={HEADER_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
               </section>
               <section>
+                <h4 className="drawer-section-title">Corners</h4>
+                <div className="flex flex-col gap-4">
+                  <ConfigForm fields={TOOLS_VISIBILITY_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
+                  {UNSPLASH_ENABLED && (
+                    <ConfigForm fields={CREDIT_VISIBILITY_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                  )}
+                  {SPOTIFY_ENABLED && display.nowPlaying === "corner" && (
+                    <ConfigForm fields={NOW_PLAYING_VISIBILITY_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
+                  )}
+                </div>
+              </section>
+              <section>
                 <h4 className="drawer-section-title">Appearance</h4>
                 <Segmented
                   options={APPEARANCES}
@@ -505,6 +556,13 @@ export default function Settings({
                         Fetch new photos
                       </Button>
                     </div>
+                  </section>
+                  <section>
+                    <h4 className="drawer-section-title">Photo card</h4>
+                    <p className="mb-3 text-[13px] text-secondary text-pretty">
+                      The buttons next to the credit in the bottom-left corner.
+                    </p>
+                    <ConfigForm fields={PHOTO_CARD_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                   </section>
                   <Favorites selected={backdrop.favoritesOnly} />
                 </>

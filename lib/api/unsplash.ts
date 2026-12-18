@@ -81,6 +81,42 @@ export function trackDownload(photo: BackdropPhoto): void {
     .catch(() => undefined);
 }
 
+export function photoPage(photo: BackdropPhoto): string {
+  return `https://unsplash.com/photos/${photo.id}?${UTM}`;
+}
+
+export type DownloadSize = "original" | "4k" | "screen";
+
+export const DOWNLOAD_SIZES: { value: DownloadSize; label: string }[] = [
+  { value: "original", label: "Original" },
+  { value: "4k", label: "4K (3840 px wide)" },
+  { value: "screen", label: "Fit this screen" },
+];
+
+function downloadSrc(photo: BackdropPhoto, size: DownloadSize): string {
+  if (size === "original") return photo.raw;
+  const url = new URL(photo.raw);
+  url.searchParams.set("w", String(size === "4k" ? 3840 : Math.round(screen.width * devicePixelRatio)));
+  url.searchParams.set("q", "90");
+  url.searchParams.set("fm", "jpg");
+  url.searchParams.set("fit", "max");
+  return url.toString();
+}
+
+export async function downloadPhoto(photo: BackdropPhoto, size: DownloadSize): Promise<void> {
+  trackDownload(photo);
+  const res = await fetch(downloadSrc(photo, size), { mode: "cors" });
+  if (!res.ok) throw new Error(`Unsplash responded ${res.status}`);
+  const blob = await res.blob();
+  const extension = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+  const author = photo.author.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${[author, photo.id, "unsplash"].filter(Boolean).join("-")}.${extension}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+}
+
 export function photoSrc(photo: BackdropPhoto): string {
   const width = Math.min(3840, Math.ceil((screen.width * devicePixelRatio) / 640) * 640);
   const url = new URL(photo.raw);

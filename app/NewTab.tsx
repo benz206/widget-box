@@ -404,7 +404,7 @@ export default function NewTab() {
 
   return (
     <main className="newtab" data-layout={display.layout}>
-      <nav aria-label="Dashboard tools" className="newtab-tools">
+      <nav aria-label="Dashboard tools" className="newtab-tools" data-visibility={editMode ? "always" : display.toolsVisibility}>
         {instances.length > 0 && (
           <ToolButton
             label={editMode ? "Done editing" : "Edit layout"}
@@ -525,7 +525,7 @@ export default function NewTab() {
         {notice}
       </div>
 
-      {display.nowPlaying === "corner" && <NowPlaying />}
+      {display.nowPlaying === "corner" && <NowPlaying visibility={display.nowPlayingVisibility} />}
 
       {overlay === "library" && <Library onClose={() => setOverlay(null)} />}
       {overlay === "settings" && (

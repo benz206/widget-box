@@ -16,6 +16,7 @@ export type NowPlaying = {
   title: string;
   artist: string;
   art: string | null;
+  url: string | null;
   durationMs: number;
   progressMs: number;
   playing: boolean;
@@ -27,6 +28,7 @@ type TokenResponse = { access_token: string; refresh_token?: string; expires_in:
 type ApiItem = {
   name: string;
   duration_ms: number;
+  external_urls?: { spotify?: string };
   artists?: { name: string }[];
   album?: { images: { url: string; width: number }[] };
   show?: { name: string; images: { url: string; width: number }[] };
@@ -164,6 +166,7 @@ export async function fetchNowPlaying(signal: AbortSignal): Promise<NowPlaying |
     title: item.name,
     artist: item.artists?.map((a) => a.name).join(", ") ?? item.show?.name ?? "",
     art: images[0]?.url ?? null,
+    url: item.external_urls?.spotify ?? null,
     durationMs: item.duration_ms,
     progressMs: body.progress_ms ?? 0,
     playing: body.is_playing,
