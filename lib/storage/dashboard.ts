@@ -31,8 +31,18 @@ export type DashboardPreferences = {
   tileRadius?: number;
   searchRadius?: number;
   nowPlaying?: "corner" | "widget";
+  nowPlayingVisibility?: CornerVisibility;
+  toolsVisibility?: CornerVisibility;
   layout?: "centered" | "left" | "split";
 };
+
+export type CornerVisibility = "always" | "faint" | "hidden";
+
+export const CORNER_VISIBILITIES: { value: CornerVisibility; label: string }[] = [
+  { value: "faint", label: "Faint until hover" },
+  { value: "hidden", label: "Hidden until hover" },
+  { value: "always", label: "Always" },
+];
 
 export const DISPLAY_DEFAULTS = {
   hour12: true,
@@ -45,6 +55,8 @@ export const DISPLAY_DEFAULTS = {
   tileRadius: 14,
   searchRadius: 24,
   nowPlaying: "corner",
+  nowPlayingVisibility: "faint",
+  toolsVisibility: "faint",
   layout: "centered",
 } satisfies DashboardPreferences;
 

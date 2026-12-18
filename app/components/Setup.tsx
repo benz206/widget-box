@@ -6,6 +6,7 @@ import StepFinish from "@/app/components/setup/StepFinish";
 import StepPreferences, { type Prefs } from "@/app/components/setup/StepPreferences";
 import StepPreset, { type PresetId } from "@/app/components/setup/StepPreset";
 import StepWelcome from "@/app/components/setup/StepWelcome";
+import { isTimeZone } from "@/app/components/setup/timeZone";
 import {
   createEmptyDashboard,
   createInstance,
@@ -47,13 +48,13 @@ export default function Setup({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [presetId, setPresetId] = useState<PresetId | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [prefs, setPrefs] = useState<Prefs>({
-    displayName: "",
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    hour12: true,
-    weatherCity: "San Francisco",
-    units: "c",
-  });
+  const [prefs, setPrefs] = useState<Prefs>(() => ({
+    displayName: state?.preferences.displayName ?? "",
+    timezone: state?.preferences.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    hour12: state?.preferences.hour12 ?? true,
+    weatherCity: state?.preferences.weatherCity ?? "San Francisco",
+    units: state?.preferences.units ?? "c",
+  }));
 
   // Lay the chosen widgets out up front, so the summary can report what fit.
   const layout = useMemo(() => {
@@ -81,13 +82,15 @@ export default function Setup({ onClose }: { onClose: () => void }) {
     ref.current?.showModal();
   }, []);
 
-  const canContinue = step !== 1 || selected.length > 0;
+  const timezoneValid = !prefs.timezone || isTimeZone(prefs.timezone);
+  const canContinue = (step !== 1 || selected.length > 0) && (step !== 2 || timezoneValid);
 
   const finish = () => {
     actions.replaceState({
       ...createEmptyDashboard(),
       setupComplete: true,
       preferences: {
+        ...state?.preferences,
         displayName: prefs.displayName || undefined,
         timezone: prefs.timezone || undefined,
         hour12: prefs.hour12,
@@ -188,6 +191,7 @@ export default function Setup({ onClose }: { onClose: () => void }) {
               {step === 2 && (
                 <StepPreferences
                   prefs={prefs}
+                  timezoneValid={timezoneValid}
                   onChange={(patch) => setPrefs((prev) => ({ ...prev, ...patch }))}
                   selected={selected}
                 />

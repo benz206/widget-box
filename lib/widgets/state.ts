@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const PREFIX = "widget-box:widget-state:v1:";
 
@@ -28,6 +28,19 @@ export function useWidgetState<T>(
   const storageKey = key(instanceId, name);
   const [value, setValue] = useState<T>(() => read(storageKey) ?? initial);
   const valueRef = useRef(value);
+  const initialRef = useRef(initial);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage) return;
+      if (e.key !== null && e.key !== storageKey) return;
+      const next = read<T>(storageKey) ?? initialRef.current;
+      valueRef.current = next;
+      setValue(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [storageKey]);
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {

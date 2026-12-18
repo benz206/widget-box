@@ -14,6 +14,7 @@ import Library from "@/app/components/Library";
 import NowPlaying from "@/app/components/NowPlaying";
 import Settings from "@/app/components/Settings";
 import Setup from "@/app/components/Setup";
+import { isTimeZone } from "@/app/components/setup/timeZone";
 import WidgetTile from "@/app/components/WidgetTile";
 import Button from "@/app/components/ui/Button";
 import Icon, { type IconName } from "@/app/components/ui/Icon";
@@ -121,7 +122,8 @@ function Ticker({ text }: { text: string }) {
 function Hero({ preferences }: { preferences?: DashboardPreferences }) {
   const now = useNow(1000) ?? new Date();
   const display = { ...DISPLAY_DEFAULTS, ...preferences };
-  const timeZone = preferences?.timezone;
+  const zone = preferences?.timezone;
+  const timeZone = zone && isTimeZone(zone) ? zone : undefined;
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -332,12 +334,13 @@ export default function NewTab() {
 
   const onDragEnd = useCallback(
     () => {
-      if (activeId && preview && !previewBlocked) {
-        actions.updateInstance(activeId, { position: preview });
+      const to = drop.current;
+      if (activeId && to && !to.blocked) {
+        actions.updateInstance(activeId, { position: to.position });
       }
       onDragCancel();
     },
-    [activeId, preview, previewBlocked, actions, onDragCancel]
+    [activeId, actions, onDragCancel]
   );
 
   // ── Instance actions ────────────────────────────────────────────────────
@@ -404,7 +407,7 @@ export default function NewTab() {
 
   return (
     <main className="newtab" data-layout={display.layout}>
-      <nav aria-label="Dashboard tools" className="newtab-tools">
+      <nav aria-label="Dashboard tools" className="newtab-tools" data-visibility={editMode ? "always" : display.toolsVisibility}>
         {instances.length > 0 && (
           <ToolButton
             label={editMode ? "Done editing" : "Edit layout"}
@@ -525,7 +528,7 @@ export default function NewTab() {
         {notice}
       </div>
 
-      {display.nowPlaying === "corner" && <NowPlaying />}
+      {display.nowPlaying === "corner" && <NowPlaying visibility={display.nowPlayingVisibility} />}
 
       {overlay === "library" && <Library onClose={() => setOverlay(null)} />}
       {overlay === "settings" && (

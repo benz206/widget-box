@@ -16,6 +16,7 @@ function NotesView({ instanceId, size, config }: WidgetViewProps) {
         onChange={(e) => setText(e.target.value)}
         onPointerDown={(e) => e.stopPropagation()}
         placeholder="Type a note…"
+        aria-label="Note"
         spellCheck={false}
         className="focus-ring w-full flex-1 resize-none bg-transparent leading-snug text-label outline-none placeholder:text-tertiary"
         style={{ fontSize: size === "small" ? 12 : 13.5 }}

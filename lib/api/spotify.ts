@@ -16,6 +16,7 @@ export type NowPlaying = {
   title: string;
   artist: string;
   art: string | null;
+  url: string | null;
   durationMs: number;
   progressMs: number;
   playing: boolean;
@@ -27,6 +28,7 @@ type TokenResponse = { access_token: string; refresh_token?: string; expires_in:
 type ApiItem = {
   name: string;
   duration_ms: number;
+  external_urls?: { spotify?: string };
   artists?: { name: string }[];
   album?: { images: { url: string; width: number }[] };
   show?: { name: string; images: { url: string; width: number }[] };
@@ -42,13 +44,14 @@ function readTokens(): Tokens | null {
 }
 
 function writeTokens(tokens: Tokens | null) {
+  const wasConnected = isConnected();
   try {
     if (tokens) localStorage.setItem(KEY, JSON.stringify(tokens));
     else localStorage.removeItem(KEY);
   } catch {
     return;
   }
-  window.dispatchEvent(new Event(CHANGED_EVENT));
+  if (wasConnected !== (tokens !== null)) window.dispatchEvent(new Event(CHANGED_EVENT));
 }
 
 export function isConnected(): boolean {
@@ -60,7 +63,9 @@ export function disconnectSpotify(): void {
 }
 
 export function onConnectionChange(listener: () => void): () => void {
-  const onStorage = (e: StorageEvent) => e.key === KEY && listener();
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY && (e.oldValue === null) !== (e.newValue === null)) listener();
+  };
   window.addEventListener(CHANGED_EVENT, listener);
   window.addEventListener("storage", onStorage);
   return () => {
@@ -83,7 +88,9 @@ async function requestTokens(params: Record<string, string>, previous?: Tokens):
     body: new URLSearchParams({ client_id: CLIENT_ID!, ...params }),
   });
   if (!res.ok) {
-    if (res.status === 400) writeTokens(null);
+    const sent = params.refresh_token;
+    if (res.status !== 400) throw new Error("Spotify is unavailable right now.");
+    if (sent && readTokens()?.refresh === sent) writeTokens(null);
     throw new Error("Spotify sign-in expired.");
   }
   const body = (await res.json()) as TokenResponse;
@@ -113,7 +120,8 @@ export async function connectSpotify(): Promise<void> {
   })}`;
 
   const result = await chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true });
-  const params = new URL(result ?? "").searchParams;
+  if (!result) throw new Error("Spotify sign-in failed.");
+  const params = new URL(result).searchParams;
   const code = params.get("code");
   if (params.get("state") !== state || !code) {
     throw new Error(params.get("error") ?? "Spotify sign-in failed.");
@@ -127,27 +135,52 @@ export async function connectSpotify(): Promise<void> {
   });
 }
 
-async function accessToken(): Promise<string> {
+function connectedTokens(): Tokens {
   const tokens = readTokens();
   if (!tokens) throw new Error("Not connected to Spotify.");
-  if (tokens.expiresAt - Date.now() > 60_000) return tokens.access;
-  const fresh = await requestTokens(
-    { grant_type: "refresh_token", refresh_token: tokens.refresh },
-    tokens
-  );
-  return fresh.access;
+  return tokens;
+}
+
+let refreshing: Promise<Tokens> | null = null;
+
+function refreshTokens(stale: Tokens): Promise<Tokens> {
+  refreshing ??= navigator.locks
+    .request("widget-box:spotify-refresh", async () => {
+      const current = connectedTokens();
+      if (current.access !== stale.access) return current;
+      return requestTokens(
+        { grant_type: "refresh_token", refresh_token: current.refresh },
+        current
+      );
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function validTokens(): Promise<Tokens> {
+  const tokens = connectedTokens();
+  if (tokens.expiresAt - Date.now() > 60_000) return tokens;
+  return refreshTokens(tokens);
+}
+
+function currentlyPlaying(access: string, signal: AbortSignal): Promise<Response> {
+  return fetch(`${API}/me/player/currently-playing?additional_types=episode`, {
+    headers: { Authorization: `Bearer ${access}` },
+    signal,
+  });
 }
 
 export async function fetchNowPlaying(signal: AbortSignal): Promise<NowPlaying | null> {
-  const res = await fetch(`${API}/me/player/currently-playing?additional_types=episode`, {
-    headers: { Authorization: `Bearer ${await accessToken()}` },
-    signal,
-  });
-  if (res.status === 204) return null;
+  const tokens = await validTokens();
+  let res = await currentlyPlaying(tokens.access, signal);
   if (res.status === 401) {
-    writeTokens(null);
-    throw new Error("Spotify sign-in expired.");
+    const fresh = await refreshTokens(tokens);
+    res = await currentlyPlaying(fresh.access, signal);
   }
+  if (res.status === 204) return null;
+  if (res.status === 401) throw new Error("Spotify sign-in expired.");
   if (res.status === 429) throw new Error("Spotify is rate limiting requests.");
   if (!res.ok) throw new Error("Spotify is unavailable.");
 
@@ -164,6 +197,7 @@ export async function fetchNowPlaying(signal: AbortSignal): Promise<NowPlaying |
     title: item.name,
     artist: item.artists?.map((a) => a.name).join(", ") ?? item.show?.name ?? "",
     art: images[0]?.url ?? null,
+    url: item.external_urls?.spotify ?? null,
     durationMs: item.duration_ms,
     progressMs: body.progress_ms ?? 0,
     playing: body.is_playing,

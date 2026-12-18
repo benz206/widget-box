@@ -1,6 +1,7 @@
 import { fetchRates, type RatesResponse } from "@/lib/api/currency";
 import {
   Sparkline,
+  StaleNote,
   useRemote,
   WidgetHeader,
   WidgetMessage,
@@ -30,7 +31,7 @@ function CurrencyView({ size, config }: WidgetViewProps) {
   const rawAmount = Number(config.amount);
   const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 1;
 
-  const { data, error, loading } = useRemote<RatesResponse>(
+  const { data, error, loading, updatedAt } = useRemote<RatesResponse>(
     codes.length ? `fx:${base}:${codes.join(",")}` : null,
     (signal) => fetchRates(base, codes, signal),
     REFRESH_MS
@@ -76,6 +77,7 @@ function CurrencyView({ size, config }: WidgetViewProps) {
             {up ? "+" : ""}
             {r.changePct.toFixed(2)}% · 30d
           </div>
+          <StaleNote error={error} updatedAt={updatedAt} />
         </div>
         <Sparkline values={r.spark} color={up ? UP : DOWN} width={110} height={24} />
       </div>
@@ -113,6 +115,7 @@ function CurrencyView({ size, config }: WidgetViewProps) {
           ECB reference rates, {asOf} · change over 30 days
         </div>
       )}
+      <StaleNote error={error} updatedAt={updatedAt} />
     </div>
   );
 }

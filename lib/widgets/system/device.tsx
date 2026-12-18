@@ -67,9 +67,10 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function DeviceView({ size }: WidgetViewProps) {
   const [device, setDevice] = useState<Device | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (hasSystemApi()) readDevice().then(setDevice);
+    if (hasSystemApi()) readDevice().then(setDevice, () => setFailed(true));
   }, []);
 
   const header = <WidgetHeader icon="laptop" label="This Device" accent={ACCENT} />;
@@ -87,7 +88,7 @@ function DeviceView({ size }: WidgetViewProps) {
     return (
       <div className="flex h-full w-full flex-col">
         {header}
-        <WidgetMessage>Reading device…</WidgetMessage>
+        <WidgetMessage>{failed ? "Couldn’t read device details." : "Reading device…"}</WidgetMessage>
       </div>
     );
   }

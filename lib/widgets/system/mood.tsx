@@ -1,4 +1,4 @@
-import { useNow, WidgetHeader } from "@/app/components/widgets/kit";
+import { dayKey, useNow, WidgetHeader } from "@/app/components/widgets/kit";
 import { useWidgetState } from "../state";
 import type { WidgetDefinition, WidgetViewProps } from "../types";
 
@@ -15,8 +15,6 @@ const MOODS = [
 
 type Entry = { day: string; index: number | null };
 
-const today = (now: Date) => now.toISOString().slice(0, 10);
-
 function MoodView({ instanceId, size }: WidgetViewProps) {
   const now = useNow(60_000);
   const [saved, setSaved] = useWidgetState<Entry>(instanceId, "mood", {
@@ -24,11 +22,11 @@ function MoodView({ instanceId, size }: WidgetViewProps) {
     index: null,
   });
 
-  const current = now && saved.day === today(now) ? saved.index : null;
+  const current = now && saved.day === dayKey(now) ? saved.index : null;
   const mood = current === null ? null : MOODS[current];
   const onColor = Boolean(mood);
 
-  const choose = (index: number) => setSaved({ day: now ? today(now) : "", index });
+  const choose = (index: number) => setSaved({ day: now ? dayKey(now) : "", index });
 
   const bleed = mood ? (
     <div
@@ -105,6 +103,7 @@ function MoodView({ instanceId, size }: WidgetViewProps) {
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => choose(i)}
+              aria-pressed={current === i}
               className="press focus-ring rounded-full px-2.5 py-1 text-[11px] font-medium"
               style={
                 current === i

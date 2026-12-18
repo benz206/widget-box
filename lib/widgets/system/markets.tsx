@@ -2,6 +2,7 @@ import { fetchMarkets, type MarketsResponse } from "@/lib/api/markets";
 import {
   formatPrice,
   Sparkline,
+  StaleNote,
   useRemote,
   WidgetHeader,
   WidgetMessage,
@@ -24,7 +25,7 @@ function symbolsOf(config: Record<string, unknown>): string[] {
 
 function MarketsView({ size, config }: WidgetViewProps) {
   const symbols = symbolsOf(config);
-  const { data, error, loading } = useRemote<MarketsResponse>(
+  const { data, error, loading, updatedAt } = useRemote<MarketsResponse>(
     symbols.length ? `markets:${symbols.join(",")}` : null,
     (signal) => fetchMarkets(symbols, signal),
     REFRESH_MS
@@ -69,6 +70,7 @@ function MarketsView({ size, config }: WidgetViewProps) {
             {up ? "+" : ""}
             {q.changePct.toFixed(2)}%
           </div>
+          <StaleNote error={error} updatedAt={updatedAt} />
         </div>
         <Sparkline values={q.spark} color={up ? UP : DOWN} width={110} height={26} />
       </div>
@@ -108,6 +110,7 @@ function MarketsView({ size, config }: WidgetViewProps) {
           No data for {data.missing.join(", ")}
         </div>
       )}
+      <StaleNote error={error} updatedAt={updatedAt} />
     </div>
   );
 }

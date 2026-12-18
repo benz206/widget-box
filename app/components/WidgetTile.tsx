@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import WidgetFrame from "./WidgetFrame";
 import WidgetSettingsPanel from "./WidgetSettingsPanel";
 import ConfirmDialog from "./ui/ConfirmDialog";
+import { WidgetBoundary } from "./widgets/kit";
 import { getWidgetById, resolveConfig } from "@/lib/widgets/registry";
 import type { WidgetInstance } from "@/lib/storage/dashboard";
 import type { WidgetSize } from "@/lib/widgets/types";
@@ -49,11 +50,13 @@ export default function WidgetTile({
       onRemove={() => setConfirmingRemove(true)}
       onOpenSettings={setSettingsAnchor}
     >
-      <View
-        instanceId={instance.instanceId}
-        size={instance.size}
-        config={config}
-      />
+      <WidgetBoundary resetKeys={[instance.instanceId, instance.size, config]}>
+        <View
+          instanceId={instance.instanceId}
+          size={instance.size}
+          config={config}
+        />
+      </WidgetBoundary>
 
       {settingsAnchor && (
         <WidgetSettingsPanel

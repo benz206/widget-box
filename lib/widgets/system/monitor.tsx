@@ -69,7 +69,8 @@ function useSystemStats(): Stats | null {
     let cancelled = false;
 
     const tick = async () => {
-      if (!document.hidden) {
+      try {
+        if (document.hidden) return;
         const [cpu, memory] = await Promise.all([
           chrome.system.cpu.getInfo(),
           chrome.system.memory.getInfo(),
@@ -89,8 +90,9 @@ function useSystemStats(): Stats | null {
           });
         }
         prev = times;
+      } finally {
+        if (!cancelled) timer = setTimeout(tick, history.length ? SAMPLE_MS : FIRST_SAMPLE_MS);
       }
-      timer = setTimeout(tick, history.length ? SAMPLE_MS : FIRST_SAMPLE_MS);
     };
 
     tick();

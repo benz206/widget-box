@@ -1,16 +1,15 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import {
-  BACKDROP_CREDITS,
   BACKDROP_FREQUENCIES,
   BACKDROP_MOTIONS,
+  CREDIT_VISIBILITIES,
   refreshPhotos,
   showNextPhoto,
-  showPhoto,
-  toggleFavorite,
-  useFavorites,
+  useMyPhotos,
   useBackdropSettings,
   useDeck,
 } from "./Backdrop";
+import MyPhotos from "./MyPhotos";
 import Button from "./ui/Button";
 import ConfigForm from "./ui/ConfigForm";
 import Field from "./ui/Field";
@@ -27,9 +26,15 @@ import {
 } from "@/lib/api/spotify";
 import { apiKey, saveApiKey } from "@/lib/storage/keys";
 import { useSpotifyConnected } from "@/lib/widgets/system/spotify";
-import { BACKDROP_TOPICS, CUSTOM_TOPIC, imageCacheStats, UNSPLASH_ENABLED } from "@/lib/api/unsplash";
+import {
+  BACKDROP_TOPICS,
+  CUSTOM_TOPIC,
+  DOWNLOAD_SIZES,
+  imageCacheStats,
+  UNSPLASH_ENABLED,
+} from "@/lib/api/unsplash";
 import { useUsage } from "@/lib/api/usage";
-import { DISPLAY_DEFAULTS, type DashboardPreferences } from "@/lib/storage/dashboard";
+import { CORNER_VISIBILITIES, DISPLAY_DEFAULTS, type DashboardPreferences } from "@/lib/storage/dashboard";
 import type { ConfigField } from "@/lib/widgets/types";
 
 const HEADER_FIELDS: ConfigField[] = [
@@ -52,7 +57,7 @@ const CORNER_FIELDS: ConfigField[] = [
 ];
 
 const SOURCE_FIELDS: ConfigField[] = [
-  { kind: "toggle", key: "favoritesOnly", label: "Only show favorites", help: "Rotate through the photos you've saved instead of new ones." },
+  { kind: "toggle", key: "myPhotosOnly", label: "Only show my photos", help: "Rotate through My photos instead of new ones from Unsplash." },
 ];
 
 const PHOTO_FIELDS: ConfigField[] = [
@@ -64,7 +69,28 @@ const BACKDROP_FIELDS: ConfigField[] = [
   { kind: "select", key: "motion", label: "Motion", options: BACKDROP_MOTIONS },
   { kind: "range", key: "dim", label: "Dim", min: 0, max: 80, unit: "%" },
   { kind: "range", key: "blur", label: "Blur", min: 0, max: 24, unit: "px" },
-  { kind: "select", key: "credit", label: "Photo credit", options: BACKDROP_CREDITS },
+];
+
+const PHOTO_CARD_FIELDS: ConfigField[] = [
+  { kind: "toggle", key: "cardFavorite", label: "Favorite" },
+  { kind: "toggle", key: "cardNext", label: "Next photo" },
+  { kind: "toggle", key: "cardDownload", label: "Download" },
+  { kind: "toggle", key: "cardOpen", label: "Open on Unsplash" },
+  { kind: "select", key: "downloadSize", label: "Download size", options: DOWNLOAD_SIZES },
+];
+
+const UPLOAD_CARD_FIELDS = PHOTO_CARD_FIELDS.filter((field) => field.key === "cardNext");
+
+const TOOLS_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "toolsVisibility", label: "Buttons, top right", options: CORNER_VISIBILITIES },
+];
+
+const CREDIT_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "credit", label: "Photo card, bottom left", options: CREDIT_VISIBILITIES },
+];
+
+const NOW_PLAYING_VISIBILITY_FIELDS: ConfigField[] = [
+  { kind: "select", key: "nowPlayingVisibility", label: "Now playing, bottom right", options: CORNER_VISIBILITIES },
 ];
 
 const NOW_PLAYING_FIELDS: ConfigField[] = [
@@ -174,62 +200,6 @@ function SpotifyConnection() {
   );
 }
 
-function thumbnail(raw: string) {
-  const url = new URL(raw);
-  url.searchParams.set("w", "320");
-  url.searchParams.set("h", "200");
-  url.searchParams.set("fit", "crop");
-  url.searchParams.set("q", "70");
-  url.searchParams.set("fm", "avif");
-  return url.toString();
-}
-
-function Favorites({ selected }: { selected: boolean }) {
-  const favorites = useFavorites();
-  const onScreen = useDeck().current?.id;
-  return (
-    <section>
-      <h4 className="drawer-section-title">
-        Favorites
-        {favorites.length > 0 && <span className="tabular font-normal text-secondary"> {favorites.length}</span>}
-      </h4>
-      {favorites.length === 0 ? (
-        <p className="text-[13px] text-secondary text-pretty">
-          {selected ? "No favorites yet, so there is nothing to show. " : ""}
-          Press the heart by the photo credit to save the photo on screen.
-        </p>
-      ) : (
-        <>
-          <p className="mb-3 text-[13px] text-secondary text-pretty">Pick one to put it on screen now.</p>
-          <ul className="favorites-grid">
-            {favorites.map((photo) => (
-              <li key={photo.id} className="favorite-thumb" style={{ backgroundColor: photo.color }}>
-                <button
-                  type="button"
-                  title={`${photo.alt} by ${photo.author}`}
-                  aria-current={photo.id === onScreen || undefined}
-                  onClick={() => showPhoto(photo)}
-                  className="favorite-show focus-ring"
-                >
-                  <img src={thumbnail(photo.raw)} alt={`Show ${photo.alt} by ${photo.author}`} loading="lazy" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove photo by ${photo.author} from favorites`}
-                  onClick={() => toggleFavorite(photo)}
-                  className="favorite-remove focus-ring"
-                >
-                  <Icon name="xmark" size={11} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
 function UsageRow({ label, value, detail, share }: { label: string; value: string; detail: string; share?: number }) {
   return (
     <div className="usage-row">
@@ -306,7 +276,7 @@ type Tab = "general" | "widgets" | "background" | "spotify" | "usage";
 const TABS: { id: Tab; label: string; icon: IconName; description: string }[] = [
   { id: "general", label: "General", icon: "clock", description: "The clock, greeting, and how the page looks." },
   { id: "widgets", label: "Widgets", icon: "grid", description: "How tiles sit on top of the photo." },
-  { id: "background", label: "Background", icon: "photo", description: "Photos from Unsplash behind everything." },
+  { id: "background", label: "Background", icon: "photo", description: "Your photos, or new ones from Unsplash, behind everything." },
   { id: "spotify", label: "Spotify", icon: "music", description: "Show what you're listening to." },
   { id: "usage", label: "Usage", icon: "chart", description: "Requests made to each service and their limits." },
 ];
@@ -333,6 +303,9 @@ export default function Settings({
   onClose: () => void;
 }) {
   const [backdrop, updateBackdrop] = useBackdropSettings();
+  const hasMyPhotos = useMyPhotos().length > 0;
+  const { failure } = useDeck();
+  const showsPhotos = UNSPLASH_ENABLED || hasMyPhotos;
   const [appearance, setAppearance] = useState(readAppearance);
   const [tab, setTab] = useState<Tab>("general");
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
@@ -435,8 +408,21 @@ export default function Settings({
                 <ConfigForm fields={HEADER_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
               </section>
               <section>
+                <h4 className="drawer-section-title">Corners</h4>
+                <div className="flex flex-col gap-4">
+                  <ConfigForm fields={TOOLS_VISIBILITY_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
+                  {showsPhotos && (
+                    <ConfigForm fields={CREDIT_VISIBILITY_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                  )}
+                  {SPOTIFY_ENABLED && display.nowPlaying === "corner" && (
+                    <ConfigForm fields={NOW_PLAYING_VISIBILITY_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
+                  )}
+                </div>
+              </section>
+              <section>
                 <h4 className="drawer-section-title">Appearance</h4>
                 <Segmented
+                  label="Appearance"
                   options={APPEARANCES}
                   value={appearance}
                   onChange={(next) => {
@@ -476,7 +462,11 @@ export default function Settings({
               <section>
                 <KeyField
                   label="Unsplash access key"
-                  hint="From unsplash.com/developers. Saving reloads the page."
+                  hint={
+                    UNSPLASH_ENABLED
+                      ? "From unsplash.com/developers. Saving reloads the page."
+                      : "From unsplash.com/developers, for new photos from Unsplash. Without one, the background shows only your photos. Saving reloads the page."
+                  }
                   value={apiKey("unsplash") ?? ""}
                   onCommit={(value) => {
                     saveApiKey("unsplash", value);
@@ -484,15 +474,19 @@ export default function Settings({
                   }}
                 />
               </section>
-              {UNSPLASH_ENABLED ? (
+              {showsPhotos && (
                 <>
                   <section className="flex flex-col gap-4">
-                    <ConfigForm fields={SOURCE_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
-                    {!backdrop.favoritesOnly && (
-                      <ConfigForm fields={PHOTO_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
-                    )}
-                    {!backdrop.favoritesOnly && backdrop.topic === CUSTOM_TOPIC && (
-                      <CustomQuery value={backdrop.query} onCommit={(query) => updateBackdrop({ query })} />
+                    {UNSPLASH_ENABLED && (
+                      <>
+                        <ConfigForm fields={SOURCE_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                        {!backdrop.myPhotosOnly && (
+                          <ConfigForm fields={PHOTO_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                        )}
+                        {!backdrop.myPhotosOnly && backdrop.topic === CUSTOM_TOPIC && (
+                          <CustomQuery value={backdrop.query} onCommit={(query) => updateBackdrop({ query })} />
+                        )}
+                      </>
                     )}
                     <ConfigForm fields={BACKDROP_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                     <div className="flex flex-wrap gap-2">
@@ -500,20 +494,35 @@ export default function Settings({
                         <Icon name="chevronRight" size={14} />
                         Next photo
                       </Button>
-                      <Button onClick={refreshPhotos} title="Drop the queue and fetch a fresh set">
-                        <Icon name="reset" size={14} />
-                        Fetch new photos
-                      </Button>
+                      {UNSPLASH_ENABLED && (
+                        <Button onClick={refreshPhotos} title="Drop the queue and fetch a fresh set">
+                          <Icon name="reset" size={14} />
+                          Fetch new photos
+                        </Button>
+                      )}
                     </div>
+                    {UNSPLASH_ENABLED && failure && (
+                      <p role="alert" className="callout" data-tone="negative">
+                        <Icon name="alert" size={14} />
+                        The last fetch from Unsplash failed {minutesAgo(failure.at)}: {failure.message}. It tries again on
+                        its own.
+                      </p>
+                    )}
                   </section>
-                  <Favorites selected={backdrop.favoritesOnly} />
+                  <section>
+                    <h4 className="drawer-section-title">Photo card</h4>
+                    <p className="mb-3 text-[13px] text-secondary text-pretty">
+                      The buttons next to the credit in the bottom-left corner.
+                    </p>
+                    <ConfigForm
+                      fields={UNSPLASH_ENABLED ? PHOTO_CARD_FIELDS : UPLOAD_CARD_FIELDS}
+                      config={backdrop}
+                      onChange={(key, value) => updateBackdrop({ [key]: value })}
+                    />
+                  </section>
                 </>
-              ) : (
-                <p className="callout" data-tone="warning">
-                  <Icon name="alert" size={14} />
-                  Photos are off until you add an access key.
-                </p>
               )}
+              <MyPhotos selected={!UNSPLASH_ENABLED || backdrop.myPhotosOnly} />
             </>
           )}
 

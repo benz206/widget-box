@@ -63,7 +63,14 @@ function PetView({ instanceId, size, config }: WidgetViewProps) {
     <div className="flex w-full gap-2">
       {STATS.map((stat) => (
         <div key={stat.key} className="flex-1">
-          <div className="h-1.5 overflow-hidden rounded-full bg-fill">
+          <div
+            role="meter"
+            aria-label={stat.label}
+            aria-valuenow={Math.round(pet[stat.key])}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-1.5 overflow-hidden rounded-full bg-fill"
+          >
             <div
               className="h-full rounded-full"
               style={{

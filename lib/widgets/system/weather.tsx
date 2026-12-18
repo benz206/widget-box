@@ -1,5 +1,6 @@
 import { fetchWeather, type WeatherResponse } from "@/lib/api/weather";
 import {
+  StaleNote,
   toDisplayTemp,
   useRemote,
   WeatherGlyph,
@@ -21,7 +22,7 @@ function hourLabel(stamp: string): string {
 function WeatherView({ size, config }: WidgetViewProps) {
   const city = String(config.city || "").trim();
   const units = config.units === "f" ? "f" : "c";
-  const { data, error, loading } = useRemote<WeatherResponse>(
+  const { data, error, loading, updatedAt } = useRemote<WeatherResponse>(
     city ? `weather:${city}` : null,
     (signal) => fetchWeather(city, signal),
     REFRESH_MS
@@ -67,6 +68,7 @@ function WeatherView({ size, config }: WidgetViewProps) {
           <div className="tabular text-[11px] text-tertiary">
             H:{temp(today.highC)}° L:{temp(today.lowC)}°
           </div>
+          <StaleNote error={error} updatedAt={updatedAt} />
         </div>
       </div>
     );
@@ -86,6 +88,7 @@ function WeatherView({ size, config }: WidgetViewProps) {
           <div className="tabular text-[11px] text-tertiary">
             H:{temp(today.highC)}° L:{temp(today.lowC)}° · Feels {temp(current.feelsLikeC)}°
           </div>
+          <StaleNote error={error} updatedAt={updatedAt} />
         </div>
         <WeatherGlyph kind={current.kind} isDay={current.isDay} size={size === "large" ? 54 : 44} />
       </div>
