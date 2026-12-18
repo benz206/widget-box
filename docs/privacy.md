@@ -4,11 +4,13 @@ title: Widget Box Privacy Policy
 
 # Privacy Policy for Widget Box
 
-Last updated: 2026-11-12
+Last updated: 2026-12-17
 
 ## What data is stored
 
-Widget Box stores your dashboard layout, widget settings, notes, favorite photos, the API keys you enter, and cached widget data in your browser's local storage. Nothing is sent to the developer; Widget Box has no server, account system, or analytics.
+Widget Box stores your dashboard layout, widget settings, notes, the photos you save to My photos, the API keys you enter, and cached widget data in your browser's local storage. Nothing is sent to the developer; Widget Box has no server, account system, or analytics.
+
+Photos you add from your computer stay in this browser's storage. They are never uploaded or sent anywhere. Removing one from My photos deletes it.
 
 ## What is sent to third-party services
 

@@ -22,8 +22,10 @@ that you rearrange yourself.
   ambient sounds, a pet, and Spotify "now playing".
 - **Arrange it yourself.** Drag widgets anywhere on the grid, in small, medium,
   or large, and add as many copies as you like — each keeps its own settings.
-- **Backgrounds from Unsplash.** A curated topic, a mix, your own search, or
-  only the photos you've favorited, changing every 15 minutes, hour, or day.
+- **Backgrounds from Unsplash or your own photos.** A curated topic, a mix,
+  your own search, or only My photos (Unsplash favorites plus images you add
+  from your computer), changing every 15 minutes, hour, or day. Your own photos
+  work without an Unsplash key.
 - **Three layouts, light and dark.** Centered, left-aligned, or split, following
   your system appearance unless you pick one.
 - **Stays on your device.** No account, no analytics, no server. Layout, notes,
