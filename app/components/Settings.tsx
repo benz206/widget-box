@@ -2,15 +2,13 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import {
   BACKDROP_FREQUENCIES,
   BACKDROP_MOTIONS,
-  DownloadButton,
   refreshPhotos,
   showNextPhoto,
-  showPhoto,
-  toggleFavorite,
   useMyPhotos,
   useBackdropSettings,
   useDeck,
 } from "./Backdrop";
+import MyPhotos from "./MyPhotos";
 import Button from "./ui/Button";
 import ConfigForm from "./ui/ConfigForm";
 import Field from "./ui/Field";
@@ -32,7 +30,6 @@ import {
   CUSTOM_TOPIC,
   DOWNLOAD_SIZES,
   imageCacheStats,
-  photoPage,
   UNSPLASH_ENABLED,
 } from "@/lib/api/unsplash";
 import { useUsage } from "@/lib/api/usage";
@@ -80,6 +77,8 @@ const PHOTO_CARD_FIELDS: ConfigField[] = [
   { kind: "toggle", key: "cardOpen", label: "Open on Unsplash" },
   { kind: "select", key: "downloadSize", label: "Download size", options: DOWNLOAD_SIZES },
 ];
+
+const UPLOAD_CARD_FIELDS = PHOTO_CARD_FIELDS.filter((field) => field.key === "cardNext");
 
 const TOOLS_VISIBILITY_FIELDS: ConfigField[] = [
   { kind: "select", key: "toolsVisibility", label: "Buttons, top right", options: CORNER_VISIBILITIES },
@@ -200,75 +199,6 @@ function SpotifyConnection() {
   );
 }
 
-function thumbnail(raw: string) {
-  const url = new URL(raw);
-  url.searchParams.set("w", "320");
-  url.searchParams.set("h", "200");
-  url.searchParams.set("fit", "crop");
-  url.searchParams.set("q", "70");
-  url.searchParams.set("fm", "avif");
-  return url.toString();
-}
-
-function Favorites({ selected }: { selected: boolean }) {
-  const favorites = useMyPhotos().filter((photo) => photo.kind === "unsplash");
-  const onScreen = useDeck().current?.id;
-  return (
-    <section>
-      <h4 className="drawer-section-title">
-        Favorites
-        {favorites.length > 0 && <span className="tabular font-normal text-secondary"> {favorites.length}</span>}
-      </h4>
-      {favorites.length === 0 ? (
-        <p className="text-[13px] text-secondary text-pretty">
-          {selected ? "No favorites yet, so there is nothing to show. " : ""}
-          Press the heart by the photo credit to save the photo on screen.
-        </p>
-      ) : (
-        <>
-          <p className="mb-3 text-[13px] text-secondary text-pretty">Pick one to put it on screen now.</p>
-          <ul className="favorites-grid">
-            {favorites.map((photo) => (
-              <li key={photo.id} className="favorite-thumb" style={{ backgroundColor: photo.color }}>
-                <button
-                  type="button"
-                  title={`${photo.alt} by ${photo.author}`}
-                  aria-current={photo.id === onScreen || undefined}
-                  onClick={() => showPhoto(photo)}
-                  className="favorite-show focus-ring"
-                >
-                  <img src={thumbnail(photo.raw)} alt={`Show ${photo.alt} by ${photo.author}`} loading="lazy" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove photo by ${photo.author} from favorites`}
-                  onClick={() => toggleFavorite(photo)}
-                  className="favorite-remove focus-ring"
-                >
-                  <Icon name="xmark" size={11} />
-                </button>
-                <div className="favorite-actions">
-                  <a
-                    href={photoPage(photo)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open on Unsplash"
-                    aria-label={`Open photo by ${photo.author} on Unsplash`}
-                    className="favorite-action focus-ring"
-                  >
-                    <Icon name="external" size={12} />
-                  </a>
-                  <DownloadButton photo={photo} iconSize={12} className="favorite-action focus-ring" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
 function UsageRow({ label, value, detail, share }: { label: string; value: string; detail: string; share?: number }) {
   return (
     <div className="usage-row">
@@ -345,7 +275,7 @@ type Tab = "general" | "widgets" | "background" | "spotify" | "usage";
 const TABS: { id: Tab; label: string; icon: IconName; description: string }[] = [
   { id: "general", label: "General", icon: "clock", description: "The clock, greeting, and how the page looks." },
   { id: "widgets", label: "Widgets", icon: "grid", description: "How tiles sit on top of the photo." },
-  { id: "background", label: "Background", icon: "photo", description: "Photos from Unsplash behind everything." },
+  { id: "background", label: "Background", icon: "photo", description: "Your photos, or new ones from Unsplash, behind everything." },
   { id: "spotify", label: "Spotify", icon: "music", description: "Show what you're listening to." },
   { id: "usage", label: "Usage", icon: "chart", description: "Requests made to each service and their limits." },
 ];
@@ -372,6 +302,8 @@ export default function Settings({
   onClose: () => void;
 }) {
   const [backdrop, updateBackdrop] = useBackdropSettings();
+  const hasMyPhotos = useMyPhotos().length > 0;
+  const showsPhotos = UNSPLASH_ENABLED || hasMyPhotos;
   const [appearance, setAppearance] = useState(readAppearance);
   const [tab, setTab] = useState<Tab>("general");
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
@@ -477,7 +409,7 @@ export default function Settings({
                 <h4 className="drawer-section-title">Corners</h4>
                 <div className="flex flex-col gap-4">
                   <ConfigForm fields={TOOLS_VISIBILITY_FIELDS} config={display} onChange={(key, value) => onChange({ [key]: value })} />
-                  {UNSPLASH_ENABLED && (
+                  {showsPhotos && (
                     <ConfigForm fields={CREDIT_VISIBILITY_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                   )}
                   {SPOTIFY_ENABLED && display.nowPlaying === "corner" && (
@@ -527,7 +459,11 @@ export default function Settings({
               <section>
                 <KeyField
                   label="Unsplash access key"
-                  hint="From unsplash.com/developers. Saving reloads the page."
+                  hint={
+                    UNSPLASH_ENABLED
+                      ? "From unsplash.com/developers. Saving reloads the page."
+                      : "From unsplash.com/developers, for new photos from Unsplash. Without one, the background shows only your photos. Saving reloads the page."
+                  }
                   value={apiKey("unsplash") ?? ""}
                   onCommit={(value) => {
                     saveApiKey("unsplash", value);
@@ -535,15 +471,19 @@ export default function Settings({
                   }}
                 />
               </section>
-              {UNSPLASH_ENABLED ? (
+              {showsPhotos && (
                 <>
                   <section className="flex flex-col gap-4">
-                    <ConfigForm fields={SOURCE_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
-                    {!backdrop.myPhotosOnly && (
-                      <ConfigForm fields={PHOTO_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
-                    )}
-                    {!backdrop.myPhotosOnly && backdrop.topic === CUSTOM_TOPIC && (
-                      <CustomQuery value={backdrop.query} onCommit={(query) => updateBackdrop({ query })} />
+                    {UNSPLASH_ENABLED && (
+                      <>
+                        <ConfigForm fields={SOURCE_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                        {!backdrop.myPhotosOnly && (
+                          <ConfigForm fields={PHOTO_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                        )}
+                        {!backdrop.myPhotosOnly && backdrop.topic === CUSTOM_TOPIC && (
+                          <CustomQuery value={backdrop.query} onCommit={(query) => updateBackdrop({ query })} />
+                        )}
+                      </>
                     )}
                     <ConfigForm fields={BACKDROP_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                     <div className="flex flex-wrap gap-2">
@@ -551,10 +491,12 @@ export default function Settings({
                         <Icon name="chevronRight" size={14} />
                         Next photo
                       </Button>
-                      <Button onClick={refreshPhotos} title="Drop the queue and fetch a fresh set">
-                        <Icon name="reset" size={14} />
-                        Fetch new photos
-                      </Button>
+                      {UNSPLASH_ENABLED && (
+                        <Button onClick={refreshPhotos} title="Drop the queue and fetch a fresh set">
+                          <Icon name="reset" size={14} />
+                          Fetch new photos
+                        </Button>
+                      )}
                     </div>
                   </section>
                   <section>
@@ -562,16 +504,15 @@ export default function Settings({
                     <p className="mb-3 text-[13px] text-secondary text-pretty">
                       The buttons next to the credit in the bottom-left corner.
                     </p>
-                    <ConfigForm fields={PHOTO_CARD_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
+                    <ConfigForm
+                      fields={UNSPLASH_ENABLED ? PHOTO_CARD_FIELDS : UPLOAD_CARD_FIELDS}
+                      config={backdrop}
+                      onChange={(key, value) => updateBackdrop({ [key]: value })}
+                    />
                   </section>
-                  <Favorites selected={backdrop.myPhotosOnly} />
                 </>
-              ) : (
-                <p className="callout" data-tone="warning">
-                  <Icon name="alert" size={14} />
-                  Photos are off until you add an access key.
-                </p>
               )}
+              <MyPhotos selected={!UNSPLASH_ENABLED || backdrop.myPhotosOnly} />
             </>
           )}
 
