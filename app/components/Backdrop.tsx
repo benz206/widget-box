@@ -20,7 +20,7 @@ import {
   type UnsplashPhoto,
 } from "@/lib/api/unsplash";
 import { CORNER_VISIBILITIES, type CornerVisibility } from "@/lib/storage/dashboard";
-import { deleteUpload, prepareUpload, saveUpload, uploadUrl, type UploadPhoto } from "@/lib/storage/uploads";
+import { deleteUpload, prepareUpload, pruneUploads, saveUpload, uploadUrl, type UploadPhoto } from "@/lib/storage/uploads";
 
 const SETTINGS_KEY = "widget-box:backdrop-settings";
 const DECK_KEY = "widget-box:backdrop-deck";
@@ -527,6 +527,15 @@ export default function Backdrop() {
   const current = layers.at(-1)?.photo;
   const source = sourceOf(settings);
   const { topic, query, frequency, myPhotosOnly } = settings;
+
+  useEffect(() => {
+    const idle = requestIdleCallback(() => {
+      pruneUploads((id) => readMyPhotos().some((photo) => photo.id === id)).catch((error: unknown) =>
+        console.error("Couldn't remove unused photos:", error)
+      );
+    });
+    return () => cancelIdleCallback(idle);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;

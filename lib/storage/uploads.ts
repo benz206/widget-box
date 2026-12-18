@@ -81,6 +81,13 @@ export async function deleteUpload(id: string): Promise<void> {
   await transact("readwrite", (store) => store.delete(id));
 }
 
+export async function pruneUploads(isKept: (id: string) => boolean): Promise<void> {
+  if (!(await indexedDB.databases()).some((db) => db.name === DB_NAME)) return;
+  const keys = await transact("readonly", (store) => store.getAllKeys());
+  const orphans = keys.filter((key) => typeof key !== "string" || !isKept(key));
+  await Promise.all(orphans.map((key) => transact("readwrite", (store) => store.delete(key))));
+}
+
 function draw(bitmap: ImageBitmap, width: number, height: number) {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d");
