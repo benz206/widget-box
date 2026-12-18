@@ -294,8 +294,12 @@ export async function addUpload(file: File): Promise<void> {
 
 export async function removeMyPhoto(photo: BackdropPhoto): Promise<void> {
   writeMyPhotos(readMyPhotos().filter((p) => p.id !== photo.id));
-  if (photo.kind === "unsplash") return;
-  const deck = readDeck(sourceOf(readSettings()));
+  const source = sourceOf(readSettings());
+  const deck = readDeck(source);
+  if (photo.kind === "unsplash") {
+    if (source === MY_PHOTOS_SOURCE) writeDeck({ ...deck, queue: deck.queue.filter((p) => p.id !== photo.id) });
+    return;
+  }
   const onScreen = deck.current?.id === photo.id;
   writeDeck({ ...deck, current: onScreen ? null : deck.current, queue: deck.queue.filter((p) => p.id !== photo.id) });
   if (onScreen) showNextPhoto();
