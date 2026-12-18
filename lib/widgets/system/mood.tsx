@@ -103,6 +103,7 @@ function MoodView({ instanceId, size }: WidgetViewProps) {
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => choose(i)}
+              aria-pressed={current === i}
               className="press focus-ring rounded-full px-2.5 py-1 text-[11px] font-medium"
               style={
                 current === i
