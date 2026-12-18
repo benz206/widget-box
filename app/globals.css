@@ -787,6 +787,7 @@ html { container-type: scroll-state; }
   .hide-sm { display: none; }
   .backdrop-credit { left: 12px; bottom: 12px; max-width: calc(100vw - 24px); }
   .now-playing { right: 12px; bottom: 56px; width: min(300px, calc(100vw - 24px)); }
+  :where(:root:has(.backdrop-credit)) .newtab { padding-bottom: 68px; }
   .newtab:has(> .now-playing) { padding-bottom: 152px; }
 
   .onboarding-body { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 16px 64px; }
