@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Icon, { type IconName } from "@/app/components/ui/Icon";
 import { peek, write } from "@/lib/api/cache";
 import type { WeatherKind } from "@/lib/weather-codes";
@@ -381,7 +381,7 @@ export function MoonGlyph({
 }) {
   const r = size / 2 - 1;
   const c = size / 2;
-  const id = `moon-${phase.toFixed(4).replace(".", "")}`;
+  const id = useId();
   // The terminator is an ellipse whose width collapses to zero at the
   // quarters and flips sense across them. Waxing lights the right limb.
   const k = Math.cos(phase * Math.PI * 2);
