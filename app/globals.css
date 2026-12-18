@@ -537,6 +537,7 @@ html { container-type: scroll-state; }
 .my-photo-show img { width: 100%; height: 100%; object-fit: cover; transition: transform 320ms var(--ease-out-ios); }
 .my-photo-show:hover img { transform: scale(1.04); }
 .my-photo-show[aria-current="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.photo-broken { display: grid; place-items: center; width: 100%; height: 100%; background: rgb(0 0 0 / 0.32); color: #fff; }
 
 .photo-preview {
   width: min(1080px, 100% - 48px); max-width: none; max-height: calc(100% - 48px); margin: auto; overflow: hidden;

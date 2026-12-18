@@ -17,6 +17,14 @@ export type UploadPhoto = {
 type UploadBlobs = { full: Blob; thumb: Blob };
 export type UploadPart = keyof UploadBlobs;
 
+const isUploadBlobs = (value: unknown): value is UploadBlobs =>
+  typeof value === "object" &&
+  value !== null &&
+  "full" in value &&
+  value.full instanceof Blob &&
+  "thumb" in value &&
+  value.thumb instanceof Blob;
+
 let opening: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
@@ -60,11 +68,9 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
   });
 }
 
-export async function readUpload(id: string, part: UploadPart): Promise<Blob | null> {
+export async function uploadUrl(id: string, part: UploadPart): Promise<string | null> {
   const saved: unknown = await transact("readonly", (store) => store.get(id));
-  if (typeof saved !== "object" || saved === null || !(part in saved)) return null;
-  const blob: unknown = Reflect.get(saved, part);
-  return blob instanceof Blob ? blob : null;
+  return isUploadBlobs(saved) ? URL.createObjectURL(saved[part]) : null;
 }
 
 export async function saveUpload(id: string, blobs: UploadBlobs): Promise<void> {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import {
   addUpload,
@@ -14,7 +14,7 @@ import Button, { buttonClass } from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Icon from "./ui/Icon";
 import { photoPage, UNSPLASH_ENABLED } from "@/lib/api/unsplash";
-import { readUpload, type UploadPart } from "@/lib/storage/uploads";
+import { uploadUrl, type UploadPart } from "@/lib/storage/uploads";
 
 const UNSPLASH_SIZES: Record<UploadPart, Record<string, string>> = {
   thumb: { w: "320", h: "200", fit: "crop", q: "70", fm: "avif" },
@@ -40,28 +40,37 @@ function photoLabel(photo: BackdropPhoto) {
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
-function useUploadUrl(id: string, part: UploadPart): string | null {
-  const key = `${id}:${part}`;
-  const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(null);
+type PhotoSrc = { state: "loading" } | { state: "ready"; src: string } | { state: "broken" };
+
+function usePhotoSrc(photo: BackdropPhoto, size: UploadPart): PhotoSrc {
+  const { kind, id } = photo;
+  const [loaded, setLoaded] = useState<{ key: string; src: PhotoSrc } | null>(null);
+  const removeMissing = useEffectEvent(() => removeMyPhoto(photo));
   useEffect(() => {
+    if (kind !== "upload") return;
     let cancelled = false;
     let url: string | null = null;
-    readUpload(id, part).then((blob) => {
-      if (cancelled || !blob) return;
-      url = URL.createObjectURL(blob);
-      setLoaded({ key: `${id}:${part}`, url });
-    });
+    const settle = (src: PhotoSrc) => setLoaded({ key: `${id}:${size}`, src });
+    const broken = () => !cancelled && settle({ state: "broken" });
+    uploadUrl(id, size).then((found) => {
+      if (cancelled) {
+        if (found) URL.revokeObjectURL(found);
+        return;
+      }
+      if (found) {
+        url = found;
+        settle({ state: "ready", src: found });
+        return;
+      }
+      removeMissing().catch(broken);
+    }, broken);
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id, part]);
-  return loaded?.key === key ? loaded.url : null;
-}
-
-function UploadImage({ id, size, alt, className }: { id: string; size: UploadPart; alt: string; className?: string }) {
-  const url = useUploadUrl(id, size);
-  return url && <img src={url} alt={alt} className={className} />;
+  }, [kind, id, size]);
+  if (photo.kind === "unsplash") return { state: "ready", src: unsplashSrc(photo.raw, size) };
+  return loaded?.key === `${id}:${size}` ? loaded.src : { state: "loading" };
 }
 
 function PhotoImage({
@@ -75,18 +84,18 @@ function PhotoImage({
   alt: string;
   className?: string;
 }) {
-  switch (photo.kind) {
-    case "unsplash":
+  const src = usePhotoSrc(photo, size);
+  switch (src.state) {
+    case "loading":
+      return null;
+    case "ready":
+      return <img src={src.src} alt={alt} loading={size === "thumb" ? "lazy" : undefined} className={className} />;
+    case "broken":
       return (
-        <img
-          src={unsplashSrc(photo.raw, size)}
-          alt={alt}
-          loading={size === "thumb" ? "lazy" : undefined}
-          className={className}
-        />
+        <span role="img" aria-label="Couldn't load this photo" title="Couldn't load this photo" className="photo-broken">
+          <Icon name="alert" size={size === "thumb" ? 16 : 24} />
+        </span>
       );
-    case "upload":
-      return <UploadImage id={photo.id} size={size} alt={alt} className={className} />;
   }
 }
 

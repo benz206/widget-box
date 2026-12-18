@@ -20,7 +20,7 @@ import {
   type UnsplashPhoto,
 } from "@/lib/api/unsplash";
 import { CORNER_VISIBILITIES, type CornerVisibility } from "@/lib/storage/dashboard";
-import { deleteUpload, prepareUpload, readUpload, saveUpload, type UploadPhoto } from "@/lib/storage/uploads";
+import { deleteUpload, prepareUpload, saveUpload, uploadUrl, type UploadPhoto } from "@/lib/storage/uploads";
 
 const SETTINGS_KEY = "widget-box:backdrop-settings";
 const DECK_KEY = "widget-box:backdrop-deck";
@@ -342,10 +342,8 @@ export async function photoUrl(photo: BackdropPhoto): Promise<string | null> {
   switch (photo.kind) {
     case "unsplash":
       return loadImage(photoSrc(photo));
-    case "upload": {
-      const blob = await readUpload(photo.id, "full");
-      return blob ? URL.createObjectURL(blob) : null;
-    }
+    case "upload":
+      return uploadUrl(photo.id, "full");
   }
 }
 
@@ -464,7 +462,7 @@ function decode(src: string): Promise<boolean> {
 
 type Layer = { photo: BackdropPhoto; src: string; fadeMs: number };
 
-type ShowResult = "shown" | "failed" | "stale";
+type ShowResult = "shown" | "failed" | "missing" | "stale";
 
 function useParallax(enabled: boolean) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -540,7 +538,20 @@ export default function Backdrop() {
       const request = ++requestRef.current;
       const latest = () => !cancelled && request === requestRef.current;
       if (layersRef.current.at(-1)?.photo.id === photo.id) return "shown";
-      const src = await photoUrl(photo);
+      let src: string | null;
+      try {
+        src = await photoUrl(photo);
+      } catch {
+        return latest() ? "failed" : "stale";
+      }
+      if (src === null && photo.kind === "upload") {
+        const removed = await removeMyPhoto(photo).then(
+          () => true,
+          () => false
+        );
+        if (!latest()) return "stale";
+        return removed ? "missing" : "failed";
+      }
       if (!latest()) {
         if (src) URL.revokeObjectURL(src);
         return "stale";
