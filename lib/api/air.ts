@@ -38,7 +38,11 @@ export async function fetchAir(query: string, signal: AbortSignal): Promise<AirR
 
     const { current, hourly } = (await res.json()) as Body;
     if (current.us_aqi === null) throw new Error(`No air data for ${place.name}`);
-    const start = Math.max(0, hourly.time.indexOf(current.time));
+    const currentHour = current.time.slice(0, 13);
+    const start = Math.max(
+      0,
+      hourly.time.findIndex((t) => t.slice(0, 13) >= currentHour)
+    );
     return {
       place: place.name,
       aqi: current.us_aqi,
