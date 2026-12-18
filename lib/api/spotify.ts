@@ -154,23 +154,28 @@ function refreshTokens(stale: Tokens): Promise<Tokens> {
   return refreshing;
 }
 
-async function accessToken(): Promise<string> {
+async function validTokens(): Promise<Tokens> {
   const tokens = connectedTokens();
-  if (tokens.expiresAt - Date.now() > 60_000) return tokens.access;
-  const fresh = await refreshTokens(tokens);
-  return fresh.access;
+  if (tokens.expiresAt - Date.now() > 60_000) return tokens;
+  return refreshTokens(tokens);
+}
+
+function currentlyPlaying(access: string, signal: AbortSignal): Promise<Response> {
+  return fetch(`${API}/me/player/currently-playing?additional_types=episode`, {
+    headers: { Authorization: `Bearer ${access}` },
+    signal,
+  });
 }
 
 export async function fetchNowPlaying(signal: AbortSignal): Promise<NowPlaying | null> {
-  const res = await fetch(`${API}/me/player/currently-playing?additional_types=episode`, {
-    headers: { Authorization: `Bearer ${await accessToken()}` },
-    signal,
-  });
-  if (res.status === 204) return null;
+  const tokens = await validTokens();
+  let res = await currentlyPlaying(tokens.access, signal);
   if (res.status === 401) {
-    writeTokens(null);
-    throw new Error("Spotify sign-in expired.");
+    const fresh = await refreshTokens(tokens);
+    res = await currentlyPlaying(fresh.access, signal);
   }
+  if (res.status === 204) return null;
+  if (res.status === 401) throw new Error("Spotify sign-in expired.");
   if (res.status === 429) throw new Error("Spotify is rate limiting requests.");
   if (!res.ok) throw new Error("Spotify is unavailable.");
 
