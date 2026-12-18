@@ -92,12 +92,14 @@ export function useRemote<T>(
     const id = refreshMs ? setInterval(load, refreshMs) : null;
     const onVisible = () => !document.hidden && load();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", load);
 
     return () => {
       cancelled = true;
       controller?.abort();
       if (id) clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", load);
     };
   }, [key, refreshMs, persist]);
 
