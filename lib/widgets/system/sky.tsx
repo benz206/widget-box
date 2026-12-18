@@ -1,6 +1,7 @@
 import { fetchWeather, type WeatherResponse } from "@/lib/api/weather";
 import {
   MoonGlyph,
+  StaleNote,
   useNow,
   useRemote,
   WidgetHeader,
@@ -21,7 +22,7 @@ function clockLabel(stamp: string): string {
 function SkyView({ size, config }: WidgetViewProps) {
   const city = String(config.city || "").trim();
   const now = useNow(60_000);
-  const { data, error, loading } = useRemote<WeatherResponse>(
+  const { data, error, loading, updatedAt } = useRemote<WeatherResponse>(
     city ? `weather:${city}` : null,
     (signal) => fetchWeather(city, signal),
     REFRESH_MS
@@ -59,6 +60,7 @@ function SkyView({ size, config }: WidgetViewProps) {
           </div>
         </div>
         {sun}
+        <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
   }
@@ -89,6 +91,7 @@ function SkyView({ size, config }: WidgetViewProps) {
       </div>
       {size !== "large" && sun}
       {size === "large" && !data && sun}
+      <StaleNote error={error} updatedAt={updatedAt} />
     </div>
   );
 }

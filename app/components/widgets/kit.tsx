@@ -27,10 +27,16 @@ export function useNow(intervalMs: number | null = 1000): Date | null {
   return now;
 }
 
-type Remote<T> = { data: T | null; error: string | null; loading: boolean };
+type Remote<T> = {
+  data: T | null;
+  error: string | null;
+  loading: boolean;
+  updatedAt: number | null;
+};
 
-function snapshot<T>(key: string | null, persist: boolean): T | null {
-  return key && persist ? peek<T>(`remote:${key}`) : null;
+function snapshot<T>(key: string | null, persist: boolean): Pick<Remote<T>, "data" | "updatedAt"> {
+  const entry = key && persist ? peek<T>(`remote:${key}`) : null;
+  return { data: entry?.value ?? null, updatedAt: entry?.at ?? null };
 }
 
 /** Fetches JSON, refreshes on an interval, and pauses while the tab is hidden. */
@@ -41,7 +47,7 @@ export function useRemote<T>(
   persist = true
 ): Remote<T> {
   const [state, setState] = useState<Remote<T>>(() => ({
-    data: snapshot<T>(key, persist),
+    ...snapshot<T>(key, persist),
     error: null,
     loading: Boolean(key),
   }));
@@ -52,7 +58,7 @@ export function useRemote<T>(
 
   useEffect(() => {
     if (!key) {
-      setState({ data: null, error: null, loading: false });
+      setState({ data: null, error: null, loading: false, updatedAt: null });
       return;
     }
 
@@ -67,11 +73,11 @@ export function useRemote<T>(
         const data = await fetcherRef.current(controller.signal);
         if (cancelled) return;
         if (persist) write(`remote:${key}`, data);
-        setState({ data, error: null, loading: false });
+        setState({ data, error: null, loading: false, updatedAt: Date.now() });
       } catch (error) {
         if (cancelled || (error as Error).name === "AbortError") return;
         setState((prev) => ({
-          data: prev.data,
+          ...prev,
           error: (error as Error).message,
           loading: false,
         }));
@@ -80,7 +86,7 @@ export function useRemote<T>(
 
     // A new url means different data — keeping the old response on screen
     // would show the previous city's weather under the new city's name.
-    setState({ data: snapshot<T>(key, persist), error: null, loading: true });
+    setState({ ...snapshot<T>(key, persist), error: null, loading: true });
     load();
 
     const id = refreshMs ? setInterval(load, refreshMs) : null;
@@ -151,6 +157,31 @@ export class WidgetBoundary extends React.Component<BoundaryProps, BoundaryState
     if (this.state.failed) return <WidgetMessage>This widget hit an error.</WidgetMessage>;
     return this.props.children;
   }
+}
+
+function ago(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+export function StaleNote({
+  error,
+  updatedAt,
+}: {
+  error: string | null;
+  updatedAt: number | null;
+}) {
+  const now = useNow(60_000);
+  if (!error || updatedAt === null || !now) return null;
+  return (
+    <div className="truncate text-[10px] text-tertiary" title={error}>
+      Updated {ago(now.getTime() - updatedAt)}
+    </div>
+  );
 }
 
 export function WidgetSkeleton() {

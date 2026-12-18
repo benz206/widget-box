@@ -10,8 +10,8 @@ function read<T>(key: string): Entry<T> | null {
   }
 }
 
-export function peek<T>(key: string): T | null {
-  return read<T>(key)?.value ?? null;
+export function peek<T>(key: string): Entry<T> | null {
+  return read<T>(key);
 }
 
 export function write<T>(key: string, value: T): void {
