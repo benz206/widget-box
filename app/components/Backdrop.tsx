@@ -699,7 +699,7 @@ export default function Backdrop() {
           data-visibility={settings.credit}
           title={current.alt}
         >
-          {current.kind === "unsplash" && settings.cardFavorite && (
+          {UNSPLASH_ENABLED && current.kind === "unsplash" && settings.cardFavorite && (
             <button
               type="button"
               title={myPhotos.some((p) => p.id === current.id) ? "Remove from My photos" : "Add to My photos"}
@@ -722,14 +722,14 @@ export default function Backdrop() {
               <Icon name="reset" size={13} />
             </button>
           )}
-          {current.kind === "unsplash" && settings.cardDownload && (
+          {UNSPLASH_ENABLED && current.kind === "unsplash" && settings.cardDownload && (
             <DownloadButton
               photo={current}
               iconSize={13}
               className={buttonClass({ variant: "ghost", size: "sm", iconOnly: true })}
             />
           )}
-          {current.kind === "unsplash" && settings.cardOpen && (
+          {UNSPLASH_ENABLED && current.kind === "unsplash" && settings.cardOpen && (
             <a
               href={photoPage(current)}
               target="_blank"
