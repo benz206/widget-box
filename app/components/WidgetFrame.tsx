@@ -108,6 +108,7 @@ export default function WidgetFrame({
       {...(draggable ? attributes : {})}
       aria-label={draggable ? label : undefined}
       onContextMenu={(e) => {
+        if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
         // Leave the native menu alone over anything the widget made editable.
         if ((e.target as HTMLElement).closest("input, textarea, select, a, button")) {
           return;
