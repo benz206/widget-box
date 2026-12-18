@@ -14,7 +14,7 @@ import Button, { buttonClass } from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Icon from "./ui/Icon";
 import { photoPage, UNSPLASH_ENABLED } from "@/lib/api/unsplash";
-import { uploadUrl, type UploadPart } from "@/lib/storage/uploads";
+import { UPLOAD_TYPES, uploadUrl, type UploadPart } from "@/lib/storage/uploads";
 
 const UNSPLASH_SIZES: Record<UploadPart, Record<string, string>> = {
   thumb: { w: "320", h: "200", fit: "crop", q: "70", fm: "avif" },
@@ -305,7 +305,7 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={UPLOAD_TYPES.join(",")}
           multiple
           hidden
           onChange={(e) => {

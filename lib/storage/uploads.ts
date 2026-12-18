@@ -3,7 +3,10 @@ const STORE = "uploads";
 const MAX_EDGE = 3840;
 const THUMB_WIDTH = 400;
 const QUALITY = 0.9;
+const MAX_MB = 40;
 const NEUTRAL_COLOR = "#1c1c1e";
+
+export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 export type UploadPhoto = {
   kind: "upload";
@@ -121,6 +124,8 @@ async function decodeImage(file: File): Promise<ImageBitmap> {
 }
 
 export async function prepareUpload(file: File): Promise<{ photo: UploadPhoto; blobs: UploadBlobs }> {
+  if (!UPLOAD_TYPES.includes(file.type)) throw new Error(`${file.name} isn't a JPEG, PNG, WebP, or AVIF image.`);
+  if (file.size > MAX_MB * 1_048_576) throw new Error(`${file.name} is over the ${MAX_MB} MB limit.`);
   const bitmap = await decodeImage(file);
   try {
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
