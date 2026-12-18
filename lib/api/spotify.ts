@@ -85,7 +85,8 @@ async function requestTokens(params: Record<string, string>, previous?: Tokens):
     body: new URLSearchParams({ client_id: CLIENT_ID!, ...params }),
   });
   if (!res.ok) {
-    if (res.status === 400) writeTokens(null);
+    const sent = params.refresh_token;
+    if (res.status === 400 && sent && readTokens()?.refresh === sent) writeTokens(null);
     throw new Error("Spotify sign-in expired.");
   }
   const body = (await res.json()) as TokenResponse;
@@ -129,14 +130,34 @@ export async function connectSpotify(): Promise<void> {
   });
 }
 
-async function accessToken(): Promise<string> {
+function connectedTokens(): Tokens {
   const tokens = readTokens();
   if (!tokens) throw new Error("Not connected to Spotify.");
+  return tokens;
+}
+
+let refreshing: Promise<Tokens> | null = null;
+
+function refreshTokens(stale: Tokens): Promise<Tokens> {
+  refreshing ??= navigator.locks
+    .request("widget-box:spotify-refresh", async () => {
+      const current = connectedTokens();
+      if (current.access !== stale.access) return current;
+      return requestTokens(
+        { grant_type: "refresh_token", refresh_token: current.refresh },
+        current
+      );
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function accessToken(): Promise<string> {
+  const tokens = connectedTokens();
   if (tokens.expiresAt - Date.now() > 60_000) return tokens.access;
-  const fresh = await requestTokens(
-    { grant_type: "refresh_token", refresh_token: tokens.refresh },
-    tokens
-  );
+  const fresh = await refreshTokens(tokens);
   return fresh.access;
 }
 
