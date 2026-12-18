@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: store ? "release/widget-box" : "dist",
-      emptyOutDir: store,
+      emptyOutDir: true,
       rollupOptions: { input: "newtab.html" },
     },
   };
