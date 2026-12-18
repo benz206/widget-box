@@ -120,7 +120,8 @@ export async function connectSpotify(): Promise<void> {
   })}`;
 
   const result = await chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true });
-  const params = new URL(result ?? "").searchParams;
+  if (!result) throw new Error("Spotify sign-in failed.");
+  const params = new URL(result).searchParams;
   const code = params.get("code");
   if (params.get("state") !== state || !code) {
     throw new Error(params.get("error") ?? "Spotify sign-in failed.");
