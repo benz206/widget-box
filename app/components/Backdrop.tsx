@@ -6,6 +6,7 @@ import {
   CUSTOM_TOPIC,
   DOWNLOAD_SIZES,
   downloadPhoto,
+  downloadSrc,
   fetchPhotos,
   loadImage,
   photoPage,
@@ -336,25 +337,34 @@ export function DownloadButton({
   className: string;
 }) {
   const [{ downloadSize }] = useBackdropSettings();
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
   const download = () => {
-    setBusy(true);
-    downloadPhoto(photo, downloadSize)
-      .catch(() => window.open(photo.raw, "_blank", "noopener"))
-      .finally(() => setBusy(false));
+    setStatus("busy");
+    downloadPhoto(photo, downloadSize).then(
+      () => setStatus("idle"),
+      () => {
+        setStatus("failed");
+        window.open(downloadSrc(photo, downloadSize), "_blank", "noopener");
+      }
+    );
   };
   return (
-    <button
-      type="button"
-      title="Download"
-      aria-label={`Download photo by ${photo.author}`}
-      aria-busy={busy}
-      disabled={busy}
-      onClick={download}
-      className={className}
-    >
-      <Icon name="download" size={iconSize} />
-    </button>
+    <>
+      <button
+        type="button"
+        title={status === "failed" ? "Couldn't download the photo, so it opened in a new tab" : "Download"}
+        aria-label={`Download photo by ${photo.author}`}
+        aria-busy={status === "busy"}
+        disabled={status === "busy"}
+        onClick={download}
+        className={className}
+      >
+        <Icon name="download" size={iconSize} />
+      </button>
+      <span aria-live="polite" className="sr-only">
+        {status === "failed" && "Couldn't download the photo, so it opened in a new tab."}
+      </span>
+    </>
   );
 }
 

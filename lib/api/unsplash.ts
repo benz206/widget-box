@@ -77,6 +77,7 @@ export async function fetchPhotos(topic: string, query: string): Promise<Unsplas
 }
 
 export function trackDownload(photo: UnsplashPhoto): void {
+  if (!ACCESS_KEY) return;
   fetch(photo.downloadUrl, { headers: headers() })
     .then((res) => recordRequest("unsplash", res))
     .catch(() => undefined);
@@ -94,7 +95,7 @@ export const DOWNLOAD_SIZES: { value: DownloadSize; label: string }[] = [
   { value: "screen", label: "Fit this screen" },
 ];
 
-function downloadSrc(photo: UnsplashPhoto, size: DownloadSize): string {
+export function downloadSrc(photo: UnsplashPhoto, size: DownloadSize): string {
   if (size === "original") return photo.raw;
   const url = new URL(photo.raw);
   url.searchParams.set("w", String(size === "4k" ? 3840 : Math.round(screen.width * devicePixelRatio)));
@@ -115,7 +116,7 @@ export async function downloadPhoto(photo: UnsplashPhoto, size: DownloadSize): P
   link.href = URL.createObjectURL(blob);
   link.download = `${[author, photo.id, "unsplash"].filter(Boolean).join("-")}.${extension}`;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+  setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
 }
 
 export function photoSrc(photo: UnsplashPhoto): string {
