@@ -33,6 +33,8 @@ const MY_PHOTOS_KEY = "widget-box:backdrop-favorites";
 const MY_PHOTOS_EVENT = "widget-box:backdrop-favorites-changed";
 const MY_PHOTOS_SOURCE = "favorites";
 const REFILL_BELOW = 5;
+const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 1_800_000;
 const CACHED_AHEAD = 2;
 const PARALLAX_PX = 14;
 
@@ -170,7 +172,15 @@ export function showPhoto(photo: BackdropPhoto) {
   window.dispatchEvent(new CustomEvent(SHOW_EVENT, { detail: photo }));
 }
 
-type Deck = { source: string; current: BackdropPhoto | null; shownAt: number; queue: BackdropPhoto[] };
+type Failure = { message: string; at: number; attempts: number };
+
+type Deck = {
+  source: string;
+  current: BackdropPhoto | null;
+  shownAt: number;
+  queue: BackdropPhoto[];
+  failure: Failure | null;
+};
 
 type SourceSettings = Pick<BackdropSettings, "topic" | "query" | "myPhotosOnly">;
 
@@ -200,6 +210,13 @@ function parsePhoto(value: unknown): BackdropPhoto | null {
 
 const parsePhotos = (values: unknown[]) => values.flatMap((value) => parsePhoto(value) ?? []);
 
+function parseFailure(value: unknown): Failure | null {
+  if (!isRecord(value) || !isText(value.message) || !isNumber(value.at) || !isNumber(value.attempts)) return null;
+  return { message: value.message, at: value.at, attempts: value.attempts };
+}
+
+const emptyDeck = (source: string): Deck => ({ source, current: null, shownAt: 0, queue: [], failure: null });
+
 function readDeck(source: string): Deck {
   try {
     const deck: unknown = JSON.parse(localStorage.getItem(DECK_KEY) ?? "null");
@@ -209,16 +226,17 @@ function readDeck(source: string): Deck {
         current: parsePhoto(deck.current),
         shownAt: isNumber(deck.shownAt) ? deck.shownAt : 0,
         queue: parsePhotos(deck.queue),
+        failure: parseFailure(deck.failure),
       };
     }
   } catch {
     try {
       localStorage.removeItem(DECK_KEY);
     } catch {
-      return { source, current: null, shownAt: 0, queue: [] };
+      return emptyDeck(source);
     }
   }
-  return { source, current: null, shownAt: 0, queue: [] };
+  return emptyDeck(source);
 }
 
 function writeDeck(deck: Deck) {
@@ -381,27 +399,47 @@ function shuffled<T>(items: T[]): T[] {
   return copy;
 }
 
-let refilling: Promise<Deck> | null = null;
+const refilling = new Map<string, Promise<Deck>>();
 
-function refill(settings: SourceSettings): Promise<Deck> {
+function refill(settings: SourceSettings, replace = false): Promise<Deck> {
   const source = sourceOf(settings);
+  const pending = refilling.get(source);
+  if (pending && !replace) return pending;
   const mine = source === MY_PHOTOS_SOURCE;
-  const fetching = () =>
-    mine ? Promise.resolve(shuffled(readMyPhotos())) : fetchPhotos(settings.topic, settings.query);
-  refilling ??= fetching()
-    .then((photos) => {
-      const deck = readDeck(source);
-      const queue = mine ? deck.queue.filter((p) => photos.some((f) => f.id === p.id)) : deck.queue;
-      const seen = new Set([deck.current?.id, ...queue.map((p) => p.id)]);
-      const next = { ...deck, queue: [...queue, ...photos.filter((p) => !seen.has(p.id))] };
-      writeDeck(next);
-      return next;
-    })
+  const active = () => sourceOf(readSettings()) === source;
+  const fetching = mine ? Promise.resolve(shuffled(readMyPhotos())) : fetchPhotos(settings.topic, settings.query);
+  const filled = fetching
+    .then(
+      (photos) => {
+        const deck = readDeck(source);
+        const kept = replace ? [] : deck.queue;
+        const queue = mine ? kept.filter((p) => photos.some((f) => f.id === p.id)) : kept;
+        const seen = new Set([deck.current?.id, ...queue.map((p) => p.id)]);
+        const next = { ...deck, queue: [...queue, ...photos.filter((p) => !seen.has(p.id))], failure: null };
+        if (active()) writeDeck(next);
+        return next;
+      },
+      (error: unknown) => {
+        const deck = readDeck(source);
+        const failure = {
+          message: error instanceof Error ? error.message : String(error),
+          at: Date.now(),
+          attempts: (deck.failure?.attempts ?? 0) + 1,
+        };
+        if (active()) writeDeck({ ...deck, failure });
+        throw error;
+      }
+    )
     .finally(() => {
-      refilling = null;
+      if (refilling.get(source) === filled) refilling.delete(source);
     });
-  return refilling;
+  refilling.set(source, filled);
+  return filled;
 }
+
+const retryAt = (failure: Failure) => failure.at + Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** (failure.attempts - 1));
+
+const backingOff = (deck: Deck) => deck.failure !== null && Date.now() < retryAt(deck.failure);
 
 function advance(deck: Deck): Deck | null {
   const [next, ...queue] = deck.queue;
@@ -425,6 +463,8 @@ function decode(src: string): Promise<boolean> {
 }
 
 type Layer = { photo: BackdropPhoto; src: string; fadeMs: number };
+
+type ShowResult = "shown" | "failed" | "stale";
 
 function useParallax(enabled: boolean) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -484,6 +524,7 @@ export default function Backdrop() {
   const [placeholder] = useState(() => readDeck(sourceOf(readSettings())).current?.color);
   const [layers, setLayers] = useState<Layer[]>([]);
   const layersRef = useRef<Layer[]>([]);
+  const requestRef = useRef(0);
   const stageRef = useParallax(settings.motion === "parallax");
   const current = layers.at(-1)?.photo;
   const source = sourceOf(settings);
@@ -493,38 +534,75 @@ export default function Backdrop() {
     if (!enabled) return;
     let cancelled = false;
     const live = { topic, query, myPhotosOnly };
+    const stale = () => cancelled || sourceOf(readSettings()) !== source;
 
-    const show = async (photo: BackdropPhoto) => {
-      if (layersRef.current.at(-1)?.photo.id === photo.id) return;
+    const show = async (photo: BackdropPhoto): Promise<ShowResult> => {
+      const request = ++requestRef.current;
+      const latest = () => !cancelled && request === requestRef.current;
+      if (layersRef.current.at(-1)?.photo.id === photo.id) return "shown";
       const src = await photoUrl(photo);
-      if (!src) return;
-      if (cancelled || !(await decode(src))) {
+      if (!latest()) {
+        if (src) URL.revokeObjectURL(src);
+        return "stale";
+      }
+      if (!src) return "failed";
+      const decoded = await decode(src);
+      if (!latest() || !decoded) {
         URL.revokeObjectURL(src);
-        return;
+        return latest() ? "failed" : "stale";
       }
       const previous = layersRef.current;
       previous.slice(0, -1).forEach((layer) => URL.revokeObjectURL(layer.src));
       const next = [...previous.slice(-1), { photo, src, fadeMs: previous.length ? 1600 : 500 }];
       layersRef.current = next;
       setLayers(next);
+      return "shown";
+    };
+
+    const showOrSkip = async (deck: Deck): Promise<Deck> => {
+      let next = deck;
+      for (let skips = deck.queue.length; next.current; skips--) {
+        if ((await show(next.current)) !== "failed" || skips === 0 || stale()) return next;
+        next = advance(next) ?? next;
+      }
+      return next;
     };
 
     const step = async (force: boolean) => {
       let deck = readDeck(source);
+      let canRefill = force || !backingOff(deck);
+      const fill = async (): Promise<Deck> => {
+        if (!canRefill) return deck;
+        try {
+          return await refill(live);
+        } catch {
+          canRefill = false;
+          return readDeck(source);
+        }
+      };
       if (force || isDue(deck, frequency)) {
-        if (!deck.queue.length) deck = await refill(live).catch(() => deck);
+        if (!deck.queue.length) deck = await fill();
+        if (stale()) return;
         deck = advance(deck) ?? deck;
       }
-      if (cancelled) return;
-      if (deck.current) await show(deck.current);
-      if (deck.queue.length < REFILL_BELOW) deck = await refill(live).catch(() => deck);
+      deck = await showOrSkip(deck);
+      if (stale()) return;
+      if (deck.queue.length < REFILL_BELOW) deck = await fill();
+      if (stale()) return;
       const ahead = deck.queue.slice(0, CACHED_AHEAD).filter((photo) => photo.kind === "unsplash");
       await Promise.all(ahead.map((photo) => warmImage(photoSrc(photo))));
+      if (stale()) return;
       const shown = deck.current?.kind === "unsplash" ? [deck.current] : [];
       void pruneImages([...shown, ...ahead].map(photoSrc));
     };
 
-    void step(false);
+    const onVisible = () => {
+      if (!document.hidden) void step(false);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DECK_KEY) onVisible();
+    };
+    onVisible();
     const onNext = () => void step(true);
     const onShow = (e: Event) => {
       const photo = (e as CustomEvent<BackdropPhoto>).detail;
@@ -533,10 +611,11 @@ export default function Backdrop() {
       writeDeck({ ...deck, current: photo, shownAt: Date.now(), queue: deck.queue.filter((p) => p.id !== photo.id) });
       void show(photo);
     };
-    const onRefresh = async () => {
-      writeDeck({ ...readDeck(source), queue: [] });
-      await refill(live).catch(() => undefined);
-      void step(true);
+    const onRefresh = () => {
+      void refill(live, true).then(
+        () => step(true),
+        () => undefined
+      );
     };
     const timer = setInterval(() => {
       if (!document.hidden && isDue(readDeck(source), frequency)) void step(false);
@@ -544,12 +623,16 @@ export default function Backdrop() {
     window.addEventListener(NEXT_EVENT, onNext);
     window.addEventListener(SHOW_EVENT, onShow);
     window.addEventListener(REFRESH_EVENT, onRefresh);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearInterval(timer);
       window.removeEventListener(NEXT_EVENT, onNext);
       window.removeEventListener(SHOW_EVENT, onShow);
       window.removeEventListener(REFRESH_EVENT, onRefresh);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [enabled, source, topic, query, frequency, myPhotosOnly]);
 

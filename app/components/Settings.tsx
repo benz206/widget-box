@@ -304,6 +304,7 @@ export default function Settings({
 }) {
   const [backdrop, updateBackdrop] = useBackdropSettings();
   const hasMyPhotos = useMyPhotos().length > 0;
+  const { failure } = useDeck();
   const showsPhotos = UNSPLASH_ENABLED || hasMyPhotos;
   const [appearance, setAppearance] = useState(readAppearance);
   const [tab, setTab] = useState<Tab>("general");
@@ -500,6 +501,13 @@ export default function Settings({
                         </Button>
                       )}
                     </div>
+                    {UNSPLASH_ENABLED && failure && (
+                      <p role="alert" className="callout" data-tone="negative">
+                        <Icon name="alert" size={14} />
+                        The last fetch from Unsplash failed {minutesAgo(failure.at)}: {failure.message}. It tries again on
+                        its own.
+                      </p>
+                    )}
                   </section>
                   <section>
                     <h4 className="drawer-section-title">Photo card</h4>
