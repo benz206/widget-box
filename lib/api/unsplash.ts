@@ -9,7 +9,6 @@ const IMAGE_CACHE = "widget-box:photos";
 export const UNSPLASH_ENABLED = Boolean(ACCESS_KEY);
 export const UNSPLASH_HOME = `https://unsplash.com/?${UTM}`;
 export const CUSTOM_TOPIC = "custom";
-export const FAVORITES_TOPIC = "favorites";
 
 export const BACKDROP_TOPICS = [
   { value: "bo8jQKTaE0Y", label: "Wallpapers" },
@@ -30,7 +29,8 @@ export const BACKDROP_TOPICS = [
   { value: CUSTOM_TOPIC, label: "Custom search…" },
 ];
 
-export type BackdropPhoto = {
+export type UnsplashPhoto = {
+  kind: "unsplash";
   id: string;
   raw: string;
   color: string;
@@ -53,7 +53,7 @@ type ApiPhoto = {
 
 const headers = () => ({ Authorization: `Client-ID ${ACCESS_KEY}`, "Accept-Version": "v1" });
 
-export async function fetchPhotos(topic: string, query: string): Promise<BackdropPhoto[]> {
+export async function fetchPhotos(topic: string, query: string): Promise<UnsplashPhoto[]> {
   const filter =
     topic === CUSTOM_TOPIC ? `query=${encodeURIComponent(query || "landscape")}` : `topics=${topic}`;
   const res = await fetch(
@@ -64,6 +64,7 @@ export async function fetchPhotos(topic: string, query: string): Promise<Backdro
   if (!res.ok) throw new Error(`Unsplash responded ${res.status}`);
   const photos = (await res.json()) as ApiPhoto[];
   return photos.map((photo) => ({
+    kind: "unsplash",
     id: photo.id,
     raw: photo.urls.raw,
     color: photo.color ?? "#1c1c1e",
@@ -75,13 +76,13 @@ export async function fetchPhotos(topic: string, query: string): Promise<Backdro
   }));
 }
 
-export function trackDownload(photo: BackdropPhoto): void {
+export function trackDownload(photo: UnsplashPhoto): void {
   fetch(photo.downloadUrl, { headers: headers() })
     .then((res) => recordRequest("unsplash", res))
     .catch(() => undefined);
 }
 
-export function photoPage(photo: BackdropPhoto): string {
+export function photoPage(photo: UnsplashPhoto): string {
   return `https://unsplash.com/photos/${photo.id}?${UTM}`;
 }
 
@@ -93,7 +94,7 @@ export const DOWNLOAD_SIZES: { value: DownloadSize; label: string }[] = [
   { value: "screen", label: "Fit this screen" },
 ];
 
-function downloadSrc(photo: BackdropPhoto, size: DownloadSize): string {
+function downloadSrc(photo: UnsplashPhoto, size: DownloadSize): string {
   if (size === "original") return photo.raw;
   const url = new URL(photo.raw);
   url.searchParams.set("w", String(size === "4k" ? 3840 : Math.round(screen.width * devicePixelRatio)));
@@ -103,7 +104,7 @@ function downloadSrc(photo: BackdropPhoto, size: DownloadSize): string {
   return url.toString();
 }
 
-export async function downloadPhoto(photo: BackdropPhoto, size: DownloadSize): Promise<void> {
+export async function downloadPhoto(photo: UnsplashPhoto, size: DownloadSize): Promise<void> {
   trackDownload(photo);
   const res = await fetch(downloadSrc(photo, size), { mode: "cors" });
   if (!res.ok) throw new Error(`Unsplash responded ${res.status}`);
@@ -117,7 +118,7 @@ export async function downloadPhoto(photo: BackdropPhoto, size: DownloadSize): P
   setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }
 
-export function photoSrc(photo: BackdropPhoto): string {
+export function photoSrc(photo: UnsplashPhoto): string {
   const width = Math.min(3840, Math.ceil((screen.width * devicePixelRatio) / 640) * 640);
   const url = new URL(photo.raw);
   url.searchParams.set("w", String(width));

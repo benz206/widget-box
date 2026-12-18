@@ -6,7 +6,6 @@ import {
   CUSTOM_TOPIC,
   DOWNLOAD_SIZES,
   downloadPhoto,
-  FAVORITES_TOPIC,
   fetchPhotos,
   loadImage,
   photoPage,
@@ -16,10 +15,11 @@ import {
   UNSPLASH_ENABLED,
   UNSPLASH_HOME,
   warmImage,
-  type BackdropPhoto,
   type DownloadSize,
+  type UnsplashPhoto,
 } from "@/lib/api/unsplash";
 import { CORNER_VISIBILITIES, type CornerVisibility } from "@/lib/storage/dashboard";
+import { deleteUpload, prepareUpload, readUpload, saveUpload, type UploadPhoto } from "@/lib/storage/uploads";
 
 const SETTINGS_KEY = "widget-box:backdrop-settings";
 const DECK_KEY = "widget-box:backdrop-deck";
@@ -28,8 +28,9 @@ const NEXT_EVENT = "widget-box:backdrop-next";
 const SHOW_EVENT = "widget-box:backdrop-show";
 const REFRESH_EVENT = "widget-box:backdrop-refresh";
 const DECK_EVENT = "widget-box:backdrop-deck-changed";
-const FAVORITES_KEY = "widget-box:backdrop-favorites";
-const FAVORITES_EVENT = "widget-box:backdrop-favorites-changed";
+const MY_PHOTOS_KEY = "widget-box:backdrop-favorites";
+const MY_PHOTOS_EVENT = "widget-box:backdrop-favorites-changed";
+const MY_PHOTOS_SOURCE = "favorites";
 const REFILL_BELOW = 5;
 const CACHED_AHEAD = 2;
 const PARALLAX_PX = 14;
@@ -37,6 +38,8 @@ const PARALLAX_PX = 14;
 const FREQUENCY_MS = { quarter: 900_000, hour: 3_600_000, day: 86_400_000 };
 type Frequency = keyof typeof FREQUENCY_MS;
 type Motion = "still" | "drift" | "parallax";
+
+export type BackdropPhoto = UnsplashPhoto | UploadPhoto;
 
 export const BACKDROP_FREQUENCIES: { value: Frequency; label: string }[] = [
   { value: "quarter", label: "Every 15 minutes" },
@@ -58,7 +61,7 @@ export type BackdropSettings = {
   dim: number;
   blur: number;
   credit: CornerVisibility;
-  favoritesOnly: boolean;
+  myPhotosOnly: boolean;
   downloadSize: DownloadSize;
   cardFavorite: boolean;
   cardNext: boolean;
@@ -74,7 +77,7 @@ const DEFAULT_SETTINGS: BackdropSettings = {
   dim: 0,
   blur: 0,
   credit: "faint",
-  favoritesOnly: false,
+  myPhotosOnly: false,
   downloadSize: "original",
   cardFavorite: true,
   cardNext: true,
@@ -96,7 +99,10 @@ function readSettings(): BackdropSettings {
       dim: clamp(saved.dim, 0, 80, DEFAULT_SETTINGS.dim),
       blur: clamp(saved.blur, 0, 24, DEFAULT_SETTINGS.blur),
       credit: CORNER_VISIBILITIES.some((c) => c.value === saved.credit) ? saved.credit : DEFAULT_SETTINGS.credit,
-      favoritesOnly: saved.favoritesOnly === true || saved.topic === FAVORITES_TOPIC,
+      myPhotosOnly:
+        typeof saved.myPhotosOnly === "boolean"
+          ? saved.myPhotosOnly
+          : saved.favoritesOnly === true || saved.topic === MY_PHOTOS_SOURCE,
       downloadSize: DOWNLOAD_SIZES.some((d) => d.value === saved.downloadSize) ? saved.downloadSize : DEFAULT_SETTINGS.downloadSize,
       cardFavorite: saved.cardFavorite !== false,
       cardNext: saved.cardNext !== false,
@@ -145,15 +151,45 @@ export function showPhoto(photo: BackdropPhoto) {
 
 type Deck = { source: string; current: BackdropPhoto | null; shownAt: number; queue: BackdropPhoto[] };
 
-const sourceOf = (settings: BackdropSettings) =>
-  settings.favoritesOnly
-    ? FAVORITES_TOPIC
+type SourceSettings = Pick<BackdropSettings, "topic" | "query" | "myPhotosOnly">;
+
+const sourceOf = (settings: SourceSettings) =>
+  !UNSPLASH_ENABLED || settings.myPhotosOnly
+    ? MY_PHOTOS_SOURCE
     : settings.topic === CUSTOM_TOPIC ? `query:${settings.query.trim().toLowerCase()}` : settings.topic;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isText = (value: unknown): value is string => typeof value === "string";
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function parsePhoto(value: unknown): BackdropPhoto | null {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.color) || !isText(value.alt)) return null;
+  const { id, color, alt } = value;
+  const kind = value.kind ?? "unsplash";
+  if (kind === "upload") {
+    const { addedAt, width, height } = value;
+    if (!isNumber(addedAt) || !isNumber(width) || !isNumber(height)) return null;
+    return { kind, id, color, alt, addedAt, width, height };
+  }
+  if (kind !== "unsplash") return null;
+  const { raw, author, authorUrl, downloadUrl, location } = value;
+  if (!isText(raw) || !isText(author) || !isText(authorUrl) || !isText(downloadUrl)) return null;
+  return { kind, id, color, alt, raw, author, authorUrl, downloadUrl, ...(isText(location) && { location }) };
+}
+
+const parsePhotos = (values: unknown[]) => values.flatMap((value) => parsePhoto(value) ?? []);
 
 function readDeck(source: string): Deck {
   try {
-    const deck = JSON.parse(localStorage.getItem(DECK_KEY) ?? "null") as Deck | null;
-    if (deck?.source === source && Array.isArray(deck.queue)) return deck;
+    const deck: unknown = JSON.parse(localStorage.getItem(DECK_KEY) ?? "null");
+    if (isRecord(deck) && deck.source === source && Array.isArray(deck.queue)) {
+      return {
+        source,
+        current: parsePhoto(deck.current),
+        shownAt: isNumber(deck.shownAt) ? deck.shownAt : 0,
+        queue: parsePhotos(deck.queue),
+      };
+    }
   } catch {
     try {
       localStorage.removeItem(DECK_KEY);
@@ -187,40 +223,87 @@ export function useDeck(): Deck {
   return deck;
 }
 
-function readFavorites(): BackdropPhoto[] {
+function readMyPhotos(): BackdropPhoto[] {
   try {
-    const favorites = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
-    return Array.isArray(favorites) ? favorites : [];
+    const photos: unknown = JSON.parse(localStorage.getItem(MY_PHOTOS_KEY) ?? "[]");
+    return Array.isArray(photos) ? parsePhotos(photos) : [];
   } catch {
     return [];
   }
 }
 
-export function toggleFavorite(photo: BackdropPhoto) {
-  const favorites = readFavorites();
-  const next = favorites.some((p) => p.id === photo.id)
-    ? favorites.filter((p) => p.id !== photo.id)
-    : [photo, ...favorites];
+function writeMyPhotos(photos: BackdropPhoto[]) {
+  localStorage.setItem(MY_PHOTOS_KEY, JSON.stringify(photos));
+  window.dispatchEvent(new Event(MY_PHOTOS_EVENT));
+}
+
+export function toggleFavorite(photo: UnsplashPhoto) {
+  const photos = readMyPhotos();
+  const next = photos.some((p) => p.id === photo.id)
+    ? photos.filter((p) => p.id !== photo.id)
+    : [photo, ...photos];
   try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    writeMyPhotos(next);
   } catch {
     return;
   }
-  window.dispatchEvent(new Event(FAVORITES_EVENT));
 }
 
-export function useFavorites(): BackdropPhoto[] {
-  const [favorites, setFavorites] = useState(readFavorites);
+const isQuotaError = (error: unknown) => error instanceof DOMException && error.name === "QuotaExceededError";
+
+export async function addUpload(file: File): Promise<void> {
+  const { photo, blobs } = await prepareUpload(file);
+  const photos = readMyPhotos();
+  if (!photos.some((p) => p.kind === "upload")) void navigator.storage.persist();
+  try {
+    await saveUpload(photo.id, blobs);
+  } catch (error) {
+    throw new Error(
+      isQuotaError(error) ? `There isn't enough storage space to save ${file.name}.` : `${file.name} couldn't be saved.`,
+      { cause: error }
+    );
+  }
+  try {
+    writeMyPhotos([photo, ...photos]);
+  } catch (error) {
+    await deleteUpload(photo.id);
+    throw new Error(`There isn't enough storage space to add ${file.name}.`, { cause: error });
+  }
+}
+
+export async function removeMyPhoto(photo: BackdropPhoto): Promise<void> {
+  writeMyPhotos(readMyPhotos().filter((p) => p.id !== photo.id));
+  if (photo.kind === "unsplash") return;
+  const deck = readDeck(sourceOf(readSettings()));
+  const onScreen = deck.current?.id === photo.id;
+  writeDeck({ ...deck, current: onScreen ? null : deck.current, queue: deck.queue.filter((p) => p.id !== photo.id) });
+  if (onScreen) showNextPhoto();
+  await deleteUpload(photo.id);
+}
+
+export function useMyPhotos(): BackdropPhoto[] {
+  const [photos, setPhotos] = useState(readMyPhotos);
   useEffect(() => {
-    const sync = () => setFavorites(readFavorites());
-    window.addEventListener(FAVORITES_EVENT, sync);
+    const sync = () => setPhotos(readMyPhotos());
+    window.addEventListener(MY_PHOTOS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
-      window.removeEventListener(FAVORITES_EVENT, sync);
+      window.removeEventListener(MY_PHOTOS_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
   }, []);
-  return favorites;
+  return photos;
+}
+
+export async function photoUrl(photo: BackdropPhoto): Promise<string | null> {
+  switch (photo.kind) {
+    case "unsplash":
+      return loadImage(photoSrc(photo));
+    case "upload": {
+      const blob = await readUpload(photo.id, "full");
+      return blob ? URL.createObjectURL(blob) : null;
+    }
+  }
 }
 
 export function DownloadButton({
@@ -228,7 +311,7 @@ export function DownloadButton({
   iconSize,
   className,
 }: {
-  photo: BackdropPhoto;
+  photo: UnsplashPhoto;
   iconSize: number;
   className: string;
 }) {
@@ -266,15 +349,15 @@ function shuffled<T>(items: T[]): T[] {
 
 let refilling: Promise<Deck> | null = null;
 
-function refill(settings: BackdropSettings): Promise<Deck> {
+function refill(settings: SourceSettings): Promise<Deck> {
   const source = sourceOf(settings);
-  const { favoritesOnly } = settings;
+  const mine = source === MY_PHOTOS_SOURCE;
   const fetching = () =>
-    favoritesOnly ? Promise.resolve(shuffled(readFavorites())) : fetchPhotos(settings.topic, settings.query);
+    mine ? Promise.resolve(shuffled(readMyPhotos())) : fetchPhotos(settings.topic, settings.query);
   refilling ??= fetching()
     .then((photos) => {
       const deck = readDeck(source);
-      const queue = favoritesOnly ? deck.queue.filter((p) => photos.some((f) => f.id === p.id)) : deck.queue;
+      const queue = mine ? deck.queue.filter((p) => photos.some((f) => f.id === p.id)) : deck.queue;
       const seen = new Set([deck.current?.id, ...queue.map((p) => p.id)]);
       const next = { ...deck, queue: [...queue, ...photos.filter((p) => !seen.has(p.id))] };
       writeDeck(next);
@@ -289,7 +372,7 @@ function refill(settings: BackdropSettings): Promise<Deck> {
 function advance(deck: Deck): Deck | null {
   const [next, ...queue] = deck.queue;
   if (!next) return null;
-  trackDownload(next);
+  if (next.kind === "unsplash") trackDownload(next);
   const advanced = { ...deck, current: next, queue, shownAt: Date.now() };
   writeDeck(advanced);
   return advanced;
@@ -344,25 +427,42 @@ function useParallax(enabled: boolean) {
   return stageRef;
 }
 
+export function UnsplashCredit({ photo }: { photo: UnsplashPhoto }) {
+  return (
+    <>
+      Photo by{" "}
+      <a href={photo.authorUrl} target="_blank" rel="noopener noreferrer" className="focus-ring">
+        {photo.author}
+      </a>{" "}
+      on{" "}
+      <a href={UNSPLASH_HOME} target="_blank" rel="noopener noreferrer" className="focus-ring">
+        Unsplash
+      </a>
+      {photo.location && <span className="backdrop-location"> · {photo.location}</span>}
+    </>
+  );
+}
+
 export default function Backdrop() {
   const [settings] = useBackdropSettings();
-  const favorites = useFavorites();
+  const myPhotos = useMyPhotos();
+  const enabled = UNSPLASH_ENABLED || myPhotos.length > 0;
   const [placeholder] = useState(() => readDeck(sourceOf(readSettings())).current?.color);
   const [layers, setLayers] = useState<Layer[]>([]);
   const layersRef = useRef<Layer[]>([]);
   const stageRef = useParallax(settings.motion === "parallax");
   const current = layers.at(-1)?.photo;
   const source = sourceOf(settings);
-  const { topic, query, frequency, favoritesOnly } = settings;
+  const { topic, query, frequency, myPhotosOnly } = settings;
 
   useEffect(() => {
-    if (!UNSPLASH_ENABLED) return;
+    if (!enabled) return;
     let cancelled = false;
-    const live = { topic, query, frequency, favoritesOnly } as BackdropSettings;
+    const live = { topic, query, myPhotosOnly };
 
     const show = async (photo: BackdropPhoto) => {
       if (layersRef.current.at(-1)?.photo.id === photo.id) return;
-      const src = await loadImage(photoSrc(photo));
+      const src = await photoUrl(photo);
       if (!src) return;
       if (cancelled || !(await decode(src))) {
         URL.revokeObjectURL(src);
@@ -384,9 +484,10 @@ export default function Backdrop() {
       if (cancelled) return;
       if (deck.current) await show(deck.current);
       if (deck.queue.length < REFILL_BELOW) deck = await refill(live).catch(() => deck);
-      const ahead = deck.queue.slice(0, CACHED_AHEAD);
+      const ahead = deck.queue.slice(0, CACHED_AHEAD).filter((photo) => photo.kind === "unsplash");
       await Promise.all(ahead.map((photo) => warmImage(photoSrc(photo))));
-      void pruneImages([deck.current, ...ahead].filter((p) => p !== null).map(photoSrc));
+      const shown = deck.current?.kind === "unsplash" ? [deck.current] : [];
+      void pruneImages([...shown, ...ahead].map(photoSrc));
     };
 
     void step(false);
@@ -394,7 +495,7 @@ export default function Backdrop() {
     const onShow = (e: Event) => {
       const photo = (e as CustomEvent<BackdropPhoto>).detail;
       const deck = readDeck(source);
-      trackDownload(photo);
+      if (photo.kind === "unsplash") trackDownload(photo);
       writeDeck({ ...deck, current: photo, shownAt: Date.now(), queue: deck.queue.filter((p) => p.id !== photo.id) });
       void show(photo);
     };
@@ -416,12 +517,16 @@ export default function Backdrop() {
       window.removeEventListener(SHOW_EVENT, onShow);
       window.removeEventListener(REFRESH_EVENT, onRefresh);
     };
-  }, [source, topic, query, frequency, favoritesOnly]);
+  }, [enabled, source, topic, query, frequency, myPhotosOnly]);
 
-  const color = current?.color ?? placeholder;
+  const color = enabled ? (current?.color ?? placeholder) : undefined;
 
   useEffect(() => {
-    if (color) document.documentElement.dataset.backdrop = "photo";
+    if (!color) return;
+    document.documentElement.dataset.backdrop = "photo";
+    return () => {
+      delete document.documentElement.dataset.backdrop;
+    };
   }, [color]);
 
   if (!color) return null;
@@ -457,12 +562,12 @@ export default function Backdrop() {
           data-visibility={settings.credit}
           title={current.alt}
         >
-          {settings.cardFavorite && (
+          {current.kind === "unsplash" && settings.cardFavorite && (
             <button
               type="button"
-              title={favorites.some((p) => p.id === current.id) ? "Remove from favorites" : "Add to favorites"}
+              title={myPhotos.some((p) => p.id === current.id) ? "Remove from My photos" : "Add to My photos"}
               aria-label="Favorite this photo"
-              aria-pressed={favorites.some((p) => p.id === current.id)}
+              aria-pressed={myPhotos.some((p) => p.id === current.id)}
               onClick={() => toggleFavorite(current)}
               className={buttonClass({ variant: "ghost", size: "sm", iconOnly: true }, "favorite-btn")}
             >
@@ -480,14 +585,14 @@ export default function Backdrop() {
               <Icon name="reset" size={13} />
             </button>
           )}
-          {settings.cardDownload && (
+          {current.kind === "unsplash" && settings.cardDownload && (
             <DownloadButton
               photo={current}
               iconSize={13}
               className={buttonClass({ variant: "ghost", size: "sm", iconOnly: true })}
             />
           )}
-          {settings.cardOpen && (
+          {current.kind === "unsplash" && settings.cardOpen && (
             <a
               href={photoPage(current)}
               target="_blank"
@@ -500,15 +605,7 @@ export default function Backdrop() {
             </a>
           )}
           <span key={current.id} className="backdrop-credit-text truncate animate-fade-in">
-            Photo by{" "}
-            <a href={current.authorUrl} target="_blank" rel="noopener noreferrer" className="focus-ring">
-              {current.author}
-            </a>{" "}
-            on{" "}
-            <a href={UNSPLASH_HOME} target="_blank" rel="noopener noreferrer" className="focus-ring">
-              Unsplash
-            </a>
-            {current.location && <span className="backdrop-location"> · {current.location}</span>}
+            {current.kind === "unsplash" ? <UnsplashCredit photo={current} /> : "Your photo"}
           </span>
         </div>
       )}

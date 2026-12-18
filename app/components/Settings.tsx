@@ -7,7 +7,7 @@ import {
   showNextPhoto,
   showPhoto,
   toggleFavorite,
-  useFavorites,
+  useMyPhotos,
   useBackdropSettings,
   useDeck,
 } from "./Backdrop";
@@ -59,7 +59,7 @@ const CORNER_FIELDS: ConfigField[] = [
 ];
 
 const SOURCE_FIELDS: ConfigField[] = [
-  { kind: "toggle", key: "favoritesOnly", label: "Only show favorites", help: "Rotate through the photos you've saved instead of new ones." },
+  { kind: "toggle", key: "myPhotosOnly", label: "Only show my photos", help: "Rotate through My photos instead of new ones from Unsplash." },
 ];
 
 const PHOTO_FIELDS: ConfigField[] = [
@@ -211,7 +211,7 @@ function thumbnail(raw: string) {
 }
 
 function Favorites({ selected }: { selected: boolean }) {
-  const favorites = useFavorites();
+  const favorites = useMyPhotos().filter((photo) => photo.kind === "unsplash");
   const onScreen = useDeck().current?.id;
   return (
     <section>
@@ -539,10 +539,10 @@ export default function Settings({
                 <>
                   <section className="flex flex-col gap-4">
                     <ConfigForm fields={SOURCE_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
-                    {!backdrop.favoritesOnly && (
+                    {!backdrop.myPhotosOnly && (
                       <ConfigForm fields={PHOTO_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                     )}
-                    {!backdrop.favoritesOnly && backdrop.topic === CUSTOM_TOPIC && (
+                    {!backdrop.myPhotosOnly && backdrop.topic === CUSTOM_TOPIC && (
                       <CustomQuery value={backdrop.query} onCommit={(query) => updateBackdrop({ query })} />
                     )}
                     <ConfigForm fields={BACKDROP_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
@@ -564,7 +564,7 @@ export default function Settings({
                     </p>
                     <ConfigForm fields={PHOTO_CARD_FIELDS} config={backdrop} onChange={(key, value) => updateBackdrop({ [key]: value })} />
                   </section>
-                  <Favorites selected={backdrop.favoritesOnly} />
+                  <Favorites selected={backdrop.myPhotosOnly} />
                 </>
               ) : (
                 <p className="callout" data-tone="warning">
