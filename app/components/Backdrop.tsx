@@ -292,8 +292,7 @@ const isQuotaError = (error: unknown) => error instanceof DOMException && error.
 
 export async function addUpload(file: File): Promise<void> {
   const { photo, blobs } = await prepareUpload(file);
-  const photos = readMyPhotos();
-  if (!photos.some((p) => p.kind === "upload")) void navigator.storage.persist();
+  if (!readMyPhotos().some((p) => p.kind === "upload")) void navigator.storage.persist();
   try {
     await saveUpload(photo.id, blobs);
   } catch (error) {
@@ -303,7 +302,7 @@ export async function addUpload(file: File): Promise<void> {
     );
   }
   try {
-    writeMyPhotos([photo, ...photos]);
+    writeMyPhotos([photo, ...readMyPhotos()]);
   } catch (error) {
     await deleteUpload(photo.id);
     throw new Error(`There isn't enough storage space to add ${file.name}.`, { cause: error });

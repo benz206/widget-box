@@ -240,18 +240,23 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
   const [errors, setErrors] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
+  const adds = useRef(Promise.resolve());
   const previewIndex = photos.findIndex((photo) => photo.id === previewId);
 
-  const add = async (files: File[]) => {
-    if (!files.length) return;
+  const addFiles = async (files: File[]) => {
     setAdding(true);
-    setErrors([]);
     const failed: string[] = [];
     for (const file of files) {
       await addUpload(file).catch((error: unknown) => failed.push(errorMessage(error, `${file.name} couldn't be added.`)));
     }
-    setErrors(failed);
+    setErrors((previous) => [...previous, ...failed]);
     setAdding(false);
+  };
+
+  const add = (files: File[]) => {
+    if (!files.length) return;
+    setErrors([]);
+    adds.current = adds.current.then(() => addFiles(files));
   };
 
   const remove = (photo: BackdropPhoto) => {
@@ -281,7 +286,7 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
           multiple
           hidden
           onChange={(e) => {
-            void add(Array.from(e.target.files ?? []));
+            add(Array.from(e.target.files ?? []));
             e.target.value = "";
           }}
         />
@@ -301,7 +306,7 @@ export default function MyPhotos({ selected }: { selected: boolean }) {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          void add(Array.from(e.dataTransfer.files));
+          add(Array.from(e.dataTransfer.files));
         }}
       >
         {photos.length === 0 ? (
