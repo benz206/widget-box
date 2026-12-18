@@ -293,7 +293,7 @@ const isQuotaError = (error: unknown) =>
 
 export async function addUpload(file: File): Promise<void> {
   const { photo, blobs } = await prepareUpload(file);
-  if (!readMyPhotos().some((p) => p.kind === "upload")) void navigator.storage.persist();
+  if (!readMyPhotos().some((p) => p.kind === "upload")) void navigator.storage.persist().catch(() => false);
   try {
     await saveUpload(photo.id, blobs);
   } catch (error) {
@@ -625,7 +625,8 @@ export default function Backdrop() {
     onVisible();
     const onNext = () => void step(true);
     const onShow = (e: Event) => {
-      const photo = (e as CustomEvent<BackdropPhoto>).detail;
+      const photo = e instanceof CustomEvent ? parsePhoto(e.detail) : null;
+      if (!photo) return;
       const deck = readDeck(source);
       if (photo.kind === "unsplash") trackDownload(photo);
       writeDeck({ ...deck, current: photo, shownAt: Date.now(), queue: deck.queue.filter((p) => p.id !== photo.id) });
