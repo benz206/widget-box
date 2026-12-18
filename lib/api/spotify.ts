@@ -89,7 +89,8 @@ async function requestTokens(params: Record<string, string>, previous?: Tokens):
   });
   if (!res.ok) {
     const sent = params.refresh_token;
-    if (res.status === 400 && sent && readTokens()?.refresh === sent) writeTokens(null);
+    if (res.status !== 400) throw new Error("Spotify is unavailable right now.");
+    if (sent && readTokens()?.refresh === sent) writeTokens(null);
     throw new Error("Spotify sign-in expired.");
   }
   const body = (await res.json()) as TokenResponse;
