@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -21,3 +24,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
+      - run: bunx vite build --mode store --outDir store-check
+      - name: Check store manifest
+        run: |
+          bun -e '
+            const manifest = await Bun.file("store-check/manifest.json").json();
+            const { version } = await Bun.file("package.json").json();
+            if ("key" in manifest) throw new Error("Store manifest has a key field.");
+            if (manifest.version !== version) {
+              throw new Error(`Store manifest version ${manifest.version} differs from package.json ${version}.`);
+            }
+          '

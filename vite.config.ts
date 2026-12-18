@@ -23,12 +23,18 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss(), store && stripManifestKey()],
     envDir: store ? false : undefined,
+    define: store
+      ? {
+          "import.meta.env.VITE_UNSPLASH_ACCESS_KEY": "undefined",
+          "import.meta.env.VITE_SPOTIFY_CLIENT_ID": "undefined",
+        }
+      : undefined,
     resolve: {
       alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
     },
     build: {
       outDir: store ? "release/widget-box" : "dist",
-      emptyOutDir: store,
+      emptyOutDir: true,
       rollupOptions: { input: "newtab.html" },
     },
   };
