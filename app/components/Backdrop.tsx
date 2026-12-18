@@ -288,7 +288,8 @@ export function toggleFavorite(photo: UnsplashPhoto) {
   }
 }
 
-const isQuotaError = (error: unknown) => error instanceof DOMException && error.name === "QuotaExceededError";
+const isQuotaError = (error: unknown) =>
+  error instanceof Error && error.cause instanceof DOMException && error.cause.name === "QuotaExceededError";
 
 export async function addUpload(file: File): Promise<void> {
   const { photo, blobs } = await prepareUpload(file);
@@ -304,7 +305,7 @@ export async function addUpload(file: File): Promise<void> {
   try {
     writeMyPhotos([photo, ...readMyPhotos()]);
   } catch (error) {
-    await deleteUpload(photo.id);
+    await deleteUpload(photo.id).catch(() => undefined);
     throw new Error(`There isn't enough storage space to add ${file.name}.`, { cause: error });
   }
 }

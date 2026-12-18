@@ -22,28 +22,46 @@ let opening: Promise<IDBDatabase> | null = null;
 function openDb(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
+    request.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) request.result.createObjectStore(STORE);
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onclose = () => {
+        opening = null;
+      };
+      db.onversionchange = () => {
+        db.close();
+        opening = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => {
       opening = null;
       reject(request.error);
+    };
+    request.onblocked = () => {
+      opening = null;
+      reject(new Error("Your photos are locked by another Widget Box tab. Close it and try again."));
     };
   });
   return opening;
 }
 
-async function transact(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<unknown> {
+async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const transaction = (await openDb()).transaction(STORE, mode);
   const request = run(transaction.objectStore(STORE));
   return new Promise((resolve, reject) => {
+    const fail = () =>
+      reject(new Error("This browser couldn't read or save your photos.", { cause: transaction.error ?? request.error }));
     transaction.oncomplete = () => resolve(request.result);
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = fail;
+    transaction.onabort = fail;
   });
 }
 
 export async function readUpload(id: string, part: UploadPart): Promise<Blob | null> {
-  const saved = await transact("readonly", (store) => store.get(id));
+  const saved: unknown = await transact("readonly", (store) => store.get(id));
   if (typeof saved !== "object" || saved === null || !(part in saved)) return null;
   const blob: unknown = Reflect.get(saved, part);
   return blob instanceof Blob ? blob : null;
