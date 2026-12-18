@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ConfigField } from "@/lib/widgets/types";
 import Field from "./Field";
 
@@ -35,6 +36,39 @@ function Toggle({
         }}
       />
     </button>
+  );
+}
+
+function ListInput({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: unknown;
+  placeholder?: string;
+  onChange: (value: string[]) => void;
+}) {
+  const text = Array.isArray(value) ? value.join(", ") : String(value ?? "");
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      value={draft ?? text}
+      placeholder={placeholder}
+      onPointerDown={(e) => e.stopPropagation()}
+      onFocus={() => setDraft(text)}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(
+          e.target.value
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean)
+        );
+      }}
+      className={inputClass}
+    />
   );
 }
 
@@ -108,21 +142,7 @@ function Control({
 
     case "list":
       return (
-        <input
-          type="text"
-          value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
-          placeholder={field.placeholder}
-          onPointerDown={(e) => e.stopPropagation()}
-          onChange={(e) =>
-            onChange(
-              e.target.value
-                .split(",")
-                .map((part) => part.trim())
-                .filter(Boolean)
-            )
-          }
-          className={inputClass}
-        />
+        <ListInput value={value} placeholder={field.placeholder} onChange={onChange} />
       );
 
     case "text":
