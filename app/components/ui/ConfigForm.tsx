@@ -86,6 +86,11 @@ function SearchInput({
   const listId = useId();
   const current = options.find((option) => option.value === value)?.label ?? "";
   const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => {
+    const typed = text.trim().toLowerCase();
+    const match = options.find((option) => option.label.toLowerCase() === typed);
+    if (match) onChange(match.value);
+  };
   return (
     <>
       <input
@@ -96,12 +101,17 @@ function SearchInput({
         autoComplete="off"
         onPointerDown={(e) => e.stopPropagation()}
         onFocus={(e) => e.currentTarget.select()}
-        onBlur={() => setDraft(null)}
+        onBlur={(e) => {
+          commit(e.currentTarget.value);
+          setDraft(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit(e.currentTarget.value);
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
-          const typed = e.target.value.trim().toLowerCase();
-          const match = options.find((option) => option.label.toLowerCase() === typed);
-          if (match) onChange(match.value);
+          const inputType = e.nativeEvent instanceof InputEvent ? e.nativeEvent.inputType : "";
+          if (inputType === "" || inputType === "insertReplacementText") commit(e.target.value);
         }}
         className={inputClass}
       />
