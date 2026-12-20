@@ -38,7 +38,6 @@ test("decodes nested trip updates and stop times", () => {
   ]);
 
   assert.deepEqual(feed, {
-    timestamp: 1_766_265_300_000,
     trips: [
       {
         tripId: "trip-a",
@@ -54,12 +53,8 @@ test("decodes nested trip updates and stop times", () => {
 
 test("decodes times past 32 bits without overflow", () => {
   const seconds = 4_102_444_800;
-  const feed = decode([
-    ...message(1, uint(3, seconds)),
-    ...message(2, message(3, message(2, [...text(4, "101S"), ...message(2, event(seconds))]))),
-  ]);
+  const feed = decode(message(2, message(3, message(2, [...text(4, "101S"), ...message(2, event(seconds))]))));
 
-  assert.equal(feed.timestamp, seconds * 1000);
   assert.equal(feed.trips[0].stops[0].arrival, seconds * 1000);
 });
 
@@ -79,7 +74,6 @@ test("skips unknown fields of every supported wire type", () => {
   ]);
 
   assert.deepEqual(feed, {
-    timestamp: 100_000,
     trips: [{ tripId: "t", routeId: "1", stops: [{ stopId: "101S", arrival: 200_000 }] }],
   });
 });
@@ -96,6 +90,20 @@ test("reads the railroad track extension and drops empty tracks", () => {
   );
 
   assert.deepEqual(feed.trips[0].stops, [{ stopId: "1", track: "29" }, { stopId: "4" }]);
+});
+
+test("marks canceled trips and skipped stops", () => {
+  const feed = decode([
+    ...message(2, message(3, [...message(1, [...text(1, "gone"), ...uint(4, 3)]), ...message(2, text(4, "1"))])),
+    ...message(2, message(3, [...message(1, [...text(1, "added"), ...uint(4, 1)]), ...message(2, text(4, "1"))])),
+    ...message(2, message(3, [...message(2, [...text(4, "2"), ...uint(5, 1)]), ...message(2, [...text(4, "3"), ...uint(5, 2)])])),
+  ]);
+
+  assert.deepEqual(feed.trips, [
+    { tripId: "gone", routeId: "", canceled: true, stops: [{ stopId: "1" }] },
+    { tripId: "added", routeId: "", stops: [{ stopId: "1" }] },
+    { tripId: "", routeId: "", stops: [{ stopId: "2", skipped: true }, { stopId: "3" }] },
+  ]);
 });
 
 test("keeps trip updates with no stops and ignores entities without one", () => {

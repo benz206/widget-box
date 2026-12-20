@@ -19,3 +19,8 @@ export function formatEta(ms: number, now: number): string {
   const minutes = minutesUntil(ms, now);
   return minutes < 1 ? "Now" : `${minutes} min`;
 }
+
+export function formatLeaves(ms: number, now: number): string {
+  const minutes = minutesUntil(ms, now);
+  return minutes < 1 ? "Leaving now" : `in ${minutes} min`;
+}

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SUBWAY_STATIONS } from "@/lib/mta/stations";
 import type { Feed, StopTime, Trip } from "./gtfs-rt";
-import { railDepartures, subwayArrivals, subwayFeedPaths } from "./mta";
+import { railDepartures, subwayArrivals, unknownLines } from "./mta";
 
 const NOW = 1_797_000_000_000;
 const MIN = 60_000;
@@ -13,7 +12,7 @@ const at = (stopId: string, minutes: number, track?: string): StopTime => {
   if (track) stop.track = track;
   return stop;
 };
-const feed = (...trips: Trip[]): Feed => ({ timestamp: NOW, trips });
+const feed = (...trips: Trip[]): Feed => ({ trips });
 
 test("subway arrivals keep the chosen direction and name the last stop", () => {
   const feeds = [
@@ -84,9 +83,37 @@ test("subway arrivals merge several feeds in time order", () => {
   );
 });
 
-test("subway feeds cover every station's routes and the line filter", () => {
-  for (const station of SUBWAY_STATIONS) assert.doesNotThrow(() => subwayFeedPaths(station.routeIds, []), station.id);
-  assert.deepEqual(subwayFeedPaths(["N", "Q", "R", "W"], ["F"]).sort(), ["nyct%2Fgtfs-bdfm", "nyct%2Fgtfs-nqrw"]);
+test("subway headsigns skip layup stops that are not stations", () => {
+  const feeds = [
+    feed(
+      trip("layup", "R", [at("R16S", 2), at("R45S", 30), at("R60S", 35)]),
+      trip("ends here", "R", [at("R15S", 1), at("R16S", 3), at("R60S", 8)])
+    ),
+  ];
+
+  assert.deepEqual(
+    subwayArrivals(feeds, "R16", "S", [], NOW).map((a) => [a.tripId, a.headsign]),
+    [["layup", "Bay Ridge-95 St"]]
+  );
+});
+
+test("subway arrivals drop canceled trips and skipped stops", () => {
+  const feeds = [
+    feed(
+      { ...trip("canceled", "1", [at("127S", 2), at("142S", 20)]), canceled: true },
+      trip("skips", "1", [{ ...at("127S", 3), skipped: true }, at("142S", 20)]),
+      trip("runs", "1", [at("127S", 4), at("142S", 20)])
+    ),
+  ];
+
+  assert.deepEqual(
+    subwayArrivals(feeds, "127", "S", [], NOW).map((a) => a.tripId),
+    ["runs"]
+  );
+});
+
+test("unknown line labels are reported", () => {
+  assert.deepEqual(unknownLines(["A", "SIR", "S", "X", "1 2"]), ["X", "1 2"]);
 });
 
 test("rail departures need the origin before the destination", () => {
@@ -96,7 +123,10 @@ test("rail departures need the origin before the destination", () => {
       trip("inbound", "1", [at("102", 3), at("237", 25)]),
       trip("elsewhere", "9", [at("237", 7), at("8", 30)]),
       trip("left", "1", [at("237", -1), at("102", 15)]),
-      trip("later", "4", [at("237", 9), at("102", 29)])
+      trip("later", "4", [at("237", 9), at("102", 29)]),
+      { ...trip("canceled", "1", [at("237", 6), at("102", 22)]), canceled: true },
+      trip("skips origin", "1", [{ ...at("237", 7), skipped: true }, at("102", 23)]),
+      trip("skips destination", "1", [at("237", 8), { ...at("102", 24), skipped: true }])
     ),
     "237",
     "102",

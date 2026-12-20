@@ -9,7 +9,7 @@ import {
   WidgetSkeleton,
 } from "@/app/components/widgets/kit";
 import type { WidgetDefinition, WidgetSize, WidgetViewProps } from "../types";
-import { formatEta, formatTime, REFRESH_MS, TICK_MS } from "./transit";
+import { formatEta, formatLeaves, formatTime, REFRESH_MS, TICK_MS } from "./transit";
 
 const ROWS: Record<WidgetSize, number> = { small: 1, medium: 3, large: 6 };
 
@@ -33,7 +33,7 @@ function Departures({
   const trip = { railroad: line.railroad, fromId: from.id, toId: to.id };
   const { data, error, loading, updatedAt } = useRemote<Departure[]>(
     railKey(trip),
-    (signal) => fetchRail(trip, signal),
+    () => fetchRail(trip),
     REFRESH_MS
   );
   const now = useNow(TICK_MS);
@@ -59,7 +59,7 @@ function Departures({
     return (
       <div className="flex h-full w-full flex-col">
         {header}
-        <WidgetMessage>No departures to {to.name} soon</WidgetMessage>
+        <WidgetMessage>{error ?? `No departures to ${to.name} soon`}</WidgetMessage>
         <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
@@ -103,20 +103,19 @@ function Departures({
                 />
               )}
               <div className="min-w-0 flex-1">
-                <div className="tabular truncate text-[12px] font-semibold leading-tight">
-                  {formatTime(d.departure)} → {formatTime(d.arrival)}
+                <div className="flex items-baseline gap-2">
+                  <span className="tabular min-w-0 flex-1 truncate text-[12px] font-semibold leading-tight">
+                    {formatTime(d.departure)} → {formatTime(d.arrival)}
+                  </span>
+                  {d.track && (
+                    <span className="tabular shrink-0 text-[11px] text-secondary">Track {d.track}</span>
+                  )}
                 </div>
-                {size === "large" && (
-                  <div className="tabular truncate text-[10px] text-tertiary">
-                    {route ? `${route.name} · ` : ""}
-                    {formatEta(d.departure, nowMs)}
-                  </div>
-                )}
+                <div className="tabular truncate text-[10px] text-tertiary">
+                  {size === "large" && route ? `${route.name} · ` : ""}
+                  {formatLeaves(d.departure, nowMs)} · {rideMinutes(d)} min ride
+                </div>
               </div>
-              <span className="tabular shrink-0 text-[11px] text-tertiary">{rideMinutes(d)} min</span>
-              <span className="tabular w-[52px] shrink-0 truncate text-right text-[11px] text-secondary">
-                {d.track ? `Track ${d.track}` : ""}
-              </span>
             </div>
           );
         })}

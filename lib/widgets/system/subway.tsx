@@ -2,6 +2,7 @@ import {
   fetchSubway,
   GRACE_MS,
   subwayKey,
+  unknownLines,
   type Arrival,
   type Direction,
   type DirectionChoice,
@@ -20,16 +21,14 @@ import { formatEta, minutesUntil, REFRESH_MS, TICK_MS } from "./transit";
 
 const ACCENT = "#0a84ff";
 const TERMINAL = "Last Stop";
-const NONE = "No trains in the next 2 hours";
+const NONE = "No upcoming trains";
 
 function isDirectionChoice(value: unknown): value is DirectionChoice {
   return value === "N" || value === "S" || value === "both";
 }
 
-function linesOf(config: Record<string, unknown>): string[] {
-  const raw = config.lines;
-  const list = Array.isArray(raw) ? raw.map(String) : String(raw ?? "").split(",");
-  return list.map((line) => line.trim().toUpperCase()).filter(Boolean);
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
 function directionLabel(station: SubwayStation, direction: Direction): string {
@@ -130,7 +129,7 @@ function Arrivals({
   const trip = { stationId: station.id, direction: choice, lines };
   const { data, error, loading, updatedAt } = useRemote<Arrival[]>(
     subwayKey(trip),
-    (signal) => fetchSubway(trip, signal),
+    () => fetchSubway(trip),
     REFRESH_MS
   );
   const now = useNow(TICK_MS);
@@ -162,7 +161,7 @@ function Arrivals({
     return (
       <div className="flex h-full w-full flex-col">
         <WidgetHeader icon="train" label={station.name} accent={ACCENT} />
-        <WidgetMessage>{NONE}</WidgetMessage>
+        <WidgetMessage>{error ?? NONE}</WidgetMessage>
         <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
@@ -223,6 +222,7 @@ function Arrivals({
 function SubwayView({ size, config }: WidgetViewProps) {
   const station = findSubwayStation(String(config.station ?? ""));
   const choice = config.direction;
+  const lines = config.lines;
 
   if (!station) {
     return (
@@ -242,7 +242,27 @@ function SubwayView({ size, config }: WidgetViewProps) {
     );
   }
 
-  return <Arrivals size={size} station={station} choice={choice} lines={linesOf(config)} />;
+  if (!isStringArray(lines)) {
+    return (
+      <div className="flex h-full w-full flex-col">
+        <WidgetHeader icon="train" label={station.name} accent={ACCENT} />
+        <WidgetMessage>Re-enter lines in settings.</WidgetMessage>
+      </div>
+    );
+  }
+
+  const wanted = lines.map((line) => line.toUpperCase());
+  const unknown = unknownLines(wanted);
+  if (unknown.length) {
+    return (
+      <div className="flex h-full w-full flex-col">
+        <WidgetHeader icon="train" label={station.name} accent={ACCENT} />
+        <WidgetMessage>Unknown line {unknown.join(", ")}</WidgetMessage>
+      </div>
+    );
+  }
+
+  return <Arrivals size={size} station={station} choice={choice} lines={wanted} />;
 }
 
 export const subwayWidget: WidgetDefinition = {

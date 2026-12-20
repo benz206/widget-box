@@ -7,20 +7,19 @@ export type SubwayStation = {
   name: string;
   borough: string;
   lines: string;
-  routeIds: string[];
   north: string;
   south: string;
 };
 
 export type Railroad = "lirr" | "mnr";
-export type RailRoute = { name: string; color: string; textColor: string };
+export type RailRoute = { name: string; color: string };
 export type RailStation = { id: string; name: string };
 type RailData = { routes: Record<string, RailRoute>; stations: RailStation[] };
 
 function toSubwayStation(row: string[]): SubwayStation {
-  const [id, name, borough, lines, routeIds, north, south] = row;
-  if (row.length !== 7) throw new Error(`Malformed subway station ${id}`);
-  return { id, name, borough, lines, routeIds: routeIds ? routeIds.split(" ") : [], north, south };
+  const [id, name, borough, lines, north, south] = row;
+  if (row.length !== 6) throw new Error(`Malformed subway station ${id}`);
+  return { id, name, borough, lines, north, south };
 }
 
 function toRailStation(row: string[]): RailStation {

@@ -81,7 +81,6 @@ const hex = (color: string) => `#${color.toUpperCase()}`;
 
 function subway(dir: string, stationsCsv: string) {
   const routeRows = readCsv(join(dir, "routes.txt"), ["route_id", "route_short_name", "route_color", "route_text_color"]);
-  const order = routeRows.map((route) => route.route_id);
   const shortNames = new Map(routeRows.map((route) => [route.route_id, route.route_short_name]));
   const routes = Object.fromEntries(
     routeRows.map((route) => {
@@ -97,20 +96,6 @@ function subway(dir: string, stationsCsv: string) {
     })
   );
 
-  const parents = new Map(
-    readCsv(join(dir, "stops.txt"), ["stop_id", "parent_station"]).map((stop) => [stop.stop_id, stop.parent_station || stop.stop_id])
-  );
-  const tripRoutes = new Map(readCsv(join(dir, "trips.txt"), ["trip_id", "route_id"]).map((trip) => [trip.trip_id, trip.route_id]));
-  const served = new Map<string, Set<string>>();
-  for (const stopTime of readCsv(join(dir, "stop_times.txt"), ["trip_id", "stop_id"])) {
-    const parent = parents.get(stopTime.stop_id);
-    const route = tripRoutes.get(stopTime.trip_id);
-    if (!parent || !route) throw new Error(`Unknown stop ${stopTime.stop_id} or trip ${stopTime.trip_id}`);
-    const set = served.get(parent) ?? new Set();
-    set.add(route);
-    served.set(parent, set);
-  }
-
   const stations = readCsv(stationsCsv, [
     "gtfs_stop_id",
     "stop_name",
@@ -122,13 +107,11 @@ function subway(dir: string, stationsCsv: string) {
     .map((row) => {
       const borough = BOROUGHS[row.borough];
       if (!borough) throw new Error(`Unknown borough ${row.borough} at ${row.gtfs_stop_id}`);
-      const routeIds = [...(served.get(row.gtfs_stop_id) ?? [])].sort((a, b) => order.indexOf(a) - order.indexOf(b));
       return [
         row.gtfs_stop_id,
         row.stop_name,
         borough,
         row.daytime_routes,
-        routeIds.join(" "),
         row.north_direction_label,
         row.south_direction_label,
       ];
@@ -140,9 +123,9 @@ function subway(dir: string, stationsCsv: string) {
 
 function railroad(dir: string) {
   const routes = Object.fromEntries(
-    readCsv(join(dir, "routes.txt"), ["route_id", "route_long_name", "route_color", "route_text_color"]).map((route) => [
+    readCsv(join(dir, "routes.txt"), ["route_id", "route_long_name", "route_color"]).map((route) => [
       route.route_id,
-      { name: route.route_long_name, color: hex(route.route_color), textColor: hex(route.route_text_color) },
+      { name: route.route_long_name, color: hex(route.route_color) },
     ])
   );
   const passenger = new Set(

@@ -1,6 +1,15 @@
-export type StopTime = { stopId: string; arrival?: number; departure?: number; track?: string };
-export type Trip = { tripId: string; routeId: string; stops: StopTime[] };
-export type Feed = { timestamp: number | null; trips: Trip[] };
+export type StopTime = {
+  stopId: string;
+  arrival?: number;
+  departure?: number;
+  track?: string;
+  skipped?: boolean;
+};
+export type Trip = { tripId: string; routeId: string; canceled?: boolean; stops: StopTime[] };
+export type Feed = { trips: Trip[] };
+
+const CANCELED = 3;
+const SKIPPED = 1;
 
 type Field =
   | { number: number; wire: "varint"; value: number }
@@ -74,14 +83,6 @@ function textOf(field: Field): string {
   return utf8.decode(bytesOf(field));
 }
 
-function decodeHeader(bytes: Uint8Array): number | null {
-  let timestamp: number | null = null;
-  for (const field of fields(bytes)) {
-    if (field.number === 3) timestamp = varintOf(field) * 1000;
-  }
-  return timestamp;
-}
-
 function decodeEventTime(bytes: Uint8Array): number | undefined {
   let time: number | undefined;
   for (const field of fields(bytes)) {
@@ -109,6 +110,8 @@ function decodeStopTime(bytes: Uint8Array): StopTime {
       if (departure !== undefined) stop.departure = departure;
     } else if (field.number === 4) {
       stop.stopId = textOf(field);
+    } else if (field.number === 5) {
+      if (varintOf(field) === SKIPPED) stop.skipped = true;
     } else if (field.number === 1005) {
       const track = decodeTrack(bytesOf(field));
       if (track) stop.track = track;
@@ -123,6 +126,7 @@ function decodeTripUpdate(bytes: Uint8Array): Trip {
     if (field.number === 1) {
       for (const descriptor of fields(bytesOf(field))) {
         if (descriptor.number === 1) trip.tripId = textOf(descriptor);
+        if (descriptor.number === 4 && varintOf(descriptor) === CANCELED) trip.canceled = true;
         if (descriptor.number === 5) trip.routeId = textOf(descriptor);
       }
     } else if (field.number === 2) {
@@ -133,11 +137,9 @@ function decodeTripUpdate(bytes: Uint8Array): Trip {
 }
 
 export function decodeFeed(bytes: Uint8Array): Feed {
-  const feed: Feed = { timestamp: null, trips: [] };
+  const feed: Feed = { trips: [] };
   for (const field of fields(bytes)) {
-    if (field.number === 1) {
-      feed.timestamp = decodeHeader(bytesOf(field));
-    } else if (field.number === 2) {
+    if (field.number === 2) {
       for (const entity of fields(bytesOf(field))) {
         if (entity.number === 3) feed.trips.push(decodeTripUpdate(bytesOf(entity)));
       }
