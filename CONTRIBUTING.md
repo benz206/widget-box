@@ -36,6 +36,7 @@ For photos, paste an Unsplash access key into **Settings → Background**, or pu
    ```bash
    bun run lint
    bun run build
+   bun run test
    ```
 
 3. Open a pull request and fill in the template. Add a screenshot if the UI
