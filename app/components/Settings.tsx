@@ -267,6 +267,11 @@ function UsagePanel() {
         value={`${number.format(usage.counts.yahoo ?? 0)} today`}
         detail="No published limit. Quotes are reused for a minute."
       />
+      <UsageRow
+        label="MTA real-time feeds"
+        value={`${number.format(usage.counts.mta ?? 0)} today`}
+        detail="No published limit. Arrivals are reused for 20 seconds."
+      />
     </div>
   );
 }

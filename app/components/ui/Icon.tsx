@@ -238,6 +238,12 @@ const paths: Record<string, React.ReactNode> = {
   sunrise: <path d="M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 3.5v6M9.3 6.2 12 3.5l2.7 2.7M4.4 12.4l1.5 1M19.6 12.4l-1.5 1" />,
   download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   external: <path d="M13.5 4.5h6v6M19.5 4.5 11 13M17.5 14v3.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2H10" />,
+  train: (
+    <>
+      <rect x="5" y="3" width="14" height="14" rx="3.5" />
+      <path d="M5 10h14M8.5 13.5h.01M15.5 13.5h.01M9 17l-2 4M15 17l2 4" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof paths;
