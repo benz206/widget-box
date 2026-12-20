@@ -158,6 +158,7 @@ function Arrivals({
   }));
 
   if (sections.every((section) => section.arrivals.length === 0)) {
+    if (loading) return <WidgetSkeleton />;
     return (
       <div className="flex h-full w-full flex-col">
         <WidgetHeader icon="train" label={station.name} accent={ACCENT} />

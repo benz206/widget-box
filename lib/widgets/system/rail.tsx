@@ -55,6 +55,7 @@ function Departures({
   const rows = data.filter((d) => d.departure >= nowMs - GRACE_MS).slice(0, ROWS[size]);
 
   if (rows.length === 0) {
+    if (loading) return <WidgetSkeleton />;
     return (
       <div className="flex h-full w-full flex-col">
         {header}
