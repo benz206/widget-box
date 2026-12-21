@@ -162,7 +162,7 @@ async function loadSubwayFeeds(): Promise<{ feeds: Feed[]; missing: string[] }> 
 export type SubwayTrip = { stationId: string; direction: DirectionChoice; lines: string[] };
 
 export function subwayKey({ stationId, direction, lines }: SubwayTrip): string {
-  return `mta:subway:${stationId}:${direction}:${lines.join(",")}`;
+  return `mta:subway:v2:${stationId}:${direction}:${lines.join(",")}`;
 }
 
 export type SubwayResponse = { arrivals: Arrival[]; missing: string[] };
