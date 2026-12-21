@@ -15,8 +15,9 @@ that you rearrange yourself.
 
 ## Features
 
-- **27 widgets.** Weather, air quality, daylight, and moon phase for any city;
-  market quotes and currency conversion; a focus timer, countdowns, world
+- **30 widgets.** Weather, air quality, daylight, and moon phase for any city;
+  market quotes and currency conversion; live subway, LIRR, and Metro-North
+  trains for the trips you take; a focus timer, countdowns, world
   clocks, and a calendar; notes and a daily note; battery, CPU, memory,
   network, and open tabs for this computer; "on this day", a breathing guide,
   ambient sounds, a pet, and Spotify "now playing".
@@ -116,6 +117,7 @@ Widgets fetch straight from the page, through `useRemote(key, fetcher)`:
 | --- | --- | --- | --- |
 | `lib/api/weather.ts` | Weather, Sky | Open-Meteo forecast + geocoding, no key needed | 15 min (places: 1 day) |
 | `lib/api/markets.ts` | Markets | Yahoo Finance chart endpoint | 1 min |
+| `lib/api/mta.ts` | Subway, LIRR, Metro-North | MTA GTFS-Realtime feeds, no key needed | 20 s (each feed shared for 15 s) |
 
 Responses are cached in `localStorage`, so opening a tab does not refetch
 anything still fresh; **Refresh widget data** in settings clears that cache. Yahoo sends no CORS headers; the manifest's host
@@ -146,8 +148,8 @@ Settings also cover motion (a slow drift, optionally following the pointer),
 dim, and blur, plus widget opacity and frost. **Next photo** and the ↻ by the
 credit skip ahead; **Fetch new photos** drops the queue for a fresh set.
 **Usage and limits** shows Unsplash's remaining hourly requests (read from its
-rate-limit headers), queued and cached photos, and how many requests Open-Meteo
-and Yahoo got today.
+rate-limit headers), queued and cached photos, and how many requests Open-Meteo,
+Yahoo, and the MTA got today.
 
 Per Unsplash's guidelines, images are hotlinked from their CDN, the credit names
 and links the photographer and Unsplash, and the download endpoint is pinged

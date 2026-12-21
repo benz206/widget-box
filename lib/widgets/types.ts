@@ -27,6 +27,8 @@ export const SIZE_LABELS: Record<WidgetSize, string> = {
   large: "Large",
 };
 
+export type ConfigOption = { value: string; label: string };
+
 export type ConfigField =
   | { kind: "text"; key: string; label: string; placeholder?: string; help?: string }
   | { kind: "toggle"; key: string; label: string; help?: string }
@@ -36,7 +38,15 @@ export type ConfigField =
       kind: "select";
       key: string;
       label: string;
-      options: { value: string; label: string }[];
+      options: ConfigOption[] | ((config: Record<string, unknown>) => ConfigOption[]);
+      help?: string;
+    }
+  | {
+      kind: "search";
+      key: string;
+      label: string;
+      options: ConfigOption[];
+      placeholder?: string;
       help?: string;
     }
   | {

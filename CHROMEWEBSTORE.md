@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Widget Box
 
-> Last Updated: 2026-12-17
+> Last Updated: 2026-12-20
 
 ## Store Listing
 
@@ -33,7 +33,7 @@ HOW TO USE
 3. Open Settings to add your Unsplash key or your own photos, and adjust appearance.
 
 PRIVACY
-Your layout, notes, and settings are stored only in this browser. Widget Box has no account, no analytics, and no server of its own. Widgets request public data (weather, quotes, photos) directly from the services that provide it, and searches go to your default search engine.
+Your layout, notes, and settings are stored only in this browser. Widget Box has no account, no analytics, and no server of its own. Widgets request public data (weather, quotes, train times, photos) directly from the services that provide it, and searches go to your default search engine.
 
 SUPPORT
 Report problems at https://github.com/benz206/widget-box/issues
@@ -108,7 +108,7 @@ Notes, layout, saved photos, API keys, and cached responses are kept in the brow
 
 ```
 Privacy Policy for Widget Box
-Last updated: 2026-12-17
+Last updated: 2026-12-20
 
 What data is stored
 Widget Box stores your dashboard layout, widget settings, notes, the photos you save to My photos, the API keys you enter, and cached widget data in your browser's local storage. Nothing is sent to the developer; Widget Box has no server, account system, or analytics.
@@ -120,6 +120,7 @@ Widgets request data directly from the services that provide it:
 - Open-Meteo (weather, air quality, geocoding): the city names you enter.
 - Unsplash (background photos): your access key and any photo search term you choose.
 - Yahoo Finance (Markets widget): the ticker symbols you add.
+- MTA (Subway, LIRR, and Metro-North widgets): nothing you enter. The widgets download the MTA's whole public real-time feeds and pick out your trains in the browser, so the stations you choose are never sent.
 - Frankfurter (Currency widget): the currencies you choose.
 - Wikipedia (On This Day widget): today's date.
 - Spotify (optional): if you connect your account, a sign-in token is stored locally and used only to ask Spotify what is currently playing.

@@ -4,7 +4,7 @@ title: Widget Box Privacy Policy
 
 # Privacy Policy for Widget Box
 
-Last updated: 2026-12-17
+Last updated: 2026-12-20
 
 ## What data is stored
 
@@ -19,6 +19,7 @@ Widgets request data directly from the services that provide it:
 - **Open-Meteo** (weather, air quality, geocoding): the city names you enter.
 - **Unsplash** (background photos): your access key and any photo search term you choose.
 - **Yahoo Finance** (Markets widget): the ticker symbols you add.
+- **MTA** (Subway, LIRR, and Metro-North widgets): nothing you enter. The widgets download the MTA's whole public real-time feeds and pick out your trains in the browser, so the stations you choose are never sent.
 - **Frankfurter** (Currency widget): the currencies you choose.
 - **Wikipedia** (On This Day widget): today's date.
 - **Spotify** (optional): if you connect your account, a sign-in token is stored locally and used only to ask Spotify what is currently playing.

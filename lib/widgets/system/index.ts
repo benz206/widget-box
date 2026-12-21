@@ -20,9 +20,11 @@ import { notesWidget } from "./notes";
 import { onThisDayWidget } from "./onthisday";
 import { petWidget } from "./pet";
 import { pomodoroWidget } from "./pomodoro";
+import { lirrWidget, metroNorthWidget } from "./rail";
 import { skyWidget } from "./sky";
 import { spotifyWidget } from "./spotify";
 import { storageWidget } from "./storage";
+import { subwayWidget } from "./subway";
 import { tabsWidget } from "./tabs";
 import { weatherWidget } from "./weather";
 import { worldClockWidget } from "./worldclock";
@@ -55,6 +57,9 @@ const WIDGETS = [
   storageWidget,
   tabsWidget,
   daylightWidget,
+  subwayWidget,
+  lirrWidget,
+  metroNorthWidget,
 ];
 
 let registered = false;

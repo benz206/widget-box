@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ConfigField } from "@/lib/widgets/types";
+import { useId, useState } from "react";
+import type { ConfigField, ConfigOption } from "@/lib/widgets/types";
 import Field from "./Field";
 
 const inputClass = "input";
@@ -72,17 +72,72 @@ function ListInput({
   );
 }
 
+function SearchInput({
+  value,
+  options,
+  placeholder,
+  onChange,
+}: {
+  value: unknown;
+  options: ConfigOption[];
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  const listId = useId();
+  const current = options.find((option) => option.value === value)?.label ?? "";
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => {
+    const typed = text.trim().toLowerCase();
+    const match = options.find((option) => option.label.toLowerCase() === typed);
+    if (match) onChange(match.value);
+  };
+  return (
+    <>
+      <input
+        type="text"
+        list={listId}
+        value={draft ?? current}
+        placeholder={placeholder}
+        autoComplete="off"
+        onPointerDown={(e) => e.stopPropagation()}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={(e) => {
+          commit(e.currentTarget.value);
+          setDraft(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit(e.currentTarget.value);
+        }}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const inputType = e.nativeEvent instanceof InputEvent ? e.nativeEvent.inputType : "";
+          if (inputType === "" || inputType === "insertReplacementText") commit(e.target.value);
+        }}
+        className={inputClass}
+      />
+      <datalist id={listId}>
+        {options.map((option) => (
+          <option key={option.value} value={option.label} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
 function Control({
   field,
   value,
+  config,
   onChange,
 }: {
   field: ConfigField;
   value: unknown;
+  config: Record<string, unknown>;
   onChange: (value: unknown) => void;
 }) {
   switch (field.kind) {
-    case "select":
+    case "select": {
+      const options = typeof field.options === "function" ? field.options(config) : field.options;
       return (
         <select
           value={String(value ?? "")}
@@ -90,12 +145,23 @@ function Control({
           onPointerDown={(e) => e.stopPropagation()}
           className={inputClass}
         >
-          {field.options.map((option) => (
+          {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
         </select>
+      );
+    }
+
+    case "search":
+      return (
+        <SearchInput
+          value={value}
+          options={field.options}
+          placeholder={field.placeholder}
+          onChange={onChange}
+        />
       );
 
     case "number":
@@ -210,6 +276,7 @@ export default function ConfigForm({
             <Control
               field={field}
               value={config[field.key]}
+              config={config}
               onChange={(v) => onChange(field.key, v)}
             />
           </Field>

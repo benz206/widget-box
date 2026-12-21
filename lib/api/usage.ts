@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const KEY = "widget-box:usage";
 const CHANGED_EVENT = "widget-box:usage-changed";
 
-export type Service = "unsplash" | "open-meteo" | "yahoo";
+export type Service = "unsplash" | "open-meteo" | "yahoo" | "mta";
 export type RateLimit = { limit: number; remaining: number; at: number };
 export type Usage = { day: string; counts: Partial<Record<Service, number>>; unsplash?: RateLimit };
 

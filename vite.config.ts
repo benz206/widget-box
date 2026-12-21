@@ -35,7 +35,10 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: store ? "release/widget-box" : "dist",
       emptyOutDir: true,
-      rollupOptions: { input: "newtab.html" },
+      rolldownOptions: {
+        input: "newtab.html",
+        output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] } },
+      },
     },
   };
 });
