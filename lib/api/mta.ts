@@ -9,14 +9,14 @@ const CACHE_MS = 20_000;
 export const GRACE_MS = 30_000;
 
 const SUBWAY_FEEDS = [
-  "nyct%2Fgtfs",
-  "nyct%2Fgtfs-ace",
-  "nyct%2Fgtfs-bdfm",
-  "nyct%2Fgtfs-g",
-  "nyct%2Fgtfs-jz",
-  "nyct%2Fgtfs-nqrw",
-  "nyct%2Fgtfs-l",
-  "nyct%2Fgtfs-si",
+  { path: "nyct%2Fgtfs", lines: "1 2 3 4 5 6 7 S" },
+  { path: "nyct%2Fgtfs-ace", lines: "A C E S" },
+  { path: "nyct%2Fgtfs-bdfm", lines: "B D F M S" },
+  { path: "nyct%2Fgtfs-g", lines: "G" },
+  { path: "nyct%2Fgtfs-jz", lines: "J Z" },
+  { path: "nyct%2Fgtfs-nqrw", lines: "N Q R W" },
+  { path: "nyct%2Fgtfs-l", lines: "L" },
+  { path: "nyct%2Fgtfs-si", lines: "SIR" },
 ];
 
 const RAIL_FEEDS: Record<Railroad, string> = {
@@ -122,13 +122,41 @@ function shared(path: string): Promise<Feed> {
   return entry.feed;
 }
 
-async function loadFeeds(paths: string[]): Promise<Feed[]> {
+async function loadFeed(path: string): Promise<Feed> {
   try {
-    return await Promise.all(paths.map(shared));
+    return await shared(path);
   } catch (error) {
-    console.error("MTA feed failed:", error);
+    console.error(`MTA feed ${path} failed:`, error);
     throw new Error("Transit data unavailable", { cause: error });
   }
+}
+
+export type FeedResult = { lines: string; result: PromiseSettledResult<Feed> };
+
+export function partialFeeds(results: FeedResult[]): { feeds: Feed[]; missing: string[] } {
+  const feeds: Feed[] = [];
+  const missing: string[] = [];
+  const reasons: unknown[] = [];
+  for (const { lines, result } of results) {
+    if (result.status === "fulfilled") {
+      feeds.push(result.value);
+    } else {
+      missing.push(lines);
+      reasons.push(result.reason);
+    }
+  }
+  if (feeds.length === 0) throw new Error("Transit data unavailable", { cause: reasons });
+  return { feeds, missing };
+}
+
+async function loadSubwayFeeds(): Promise<{ feeds: Feed[]; missing: string[] }> {
+  const settled = await Promise.allSettled(SUBWAY_FEEDS.map((feed) => shared(feed.path)));
+  const results = SUBWAY_FEEDS.map((feed, i): FeedResult => {
+    const result = settled[i];
+    if (result.status === "rejected") console.error(`MTA feed ${feed.path} failed:`, result.reason);
+    return { lines: feed.lines, result };
+  });
+  return partialFeeds(results);
 }
 
 export type SubwayTrip = { stationId: string; direction: DirectionChoice; lines: string[] };
@@ -137,10 +165,12 @@ export function subwayKey({ stationId, direction, lines }: SubwayTrip): string {
   return `mta:subway:${stationId}:${direction}:${lines.join(",")}`;
 }
 
-export function fetchSubway(trip: SubwayTrip): Promise<Arrival[]> {
+export type SubwayResponse = { arrivals: Arrival[]; missing: string[] };
+
+export function fetchSubway(trip: SubwayTrip): Promise<SubwayResponse> {
   return cached(subwayKey(trip), CACHE_MS, async () => {
-    const feeds = await loadFeeds(SUBWAY_FEEDS);
-    return subwayArrivals(feeds, trip.stationId, trip.direction, trip.lines, Date.now());
+    const { feeds, missing } = await loadSubwayFeeds();
+    return { arrivals: subwayArrivals(feeds, trip.stationId, trip.direction, trip.lines, Date.now()), missing };
   });
 }
 
@@ -152,7 +182,7 @@ export function railKey({ railroad, fromId, toId }: RailTrip): string {
 
 export function fetchRail(trip: RailTrip): Promise<Departure[]> {
   return cached(railKey(trip), CACHE_MS, async () => {
-    const [feed] = await loadFeeds([RAIL_FEEDS[trip.railroad]]);
+    const feed = await loadFeed(RAIL_FEEDS[trip.railroad]);
     return railDepartures(feed, trip.fromId, trip.toId, Date.now());
   });
 }

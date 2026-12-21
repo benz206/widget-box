@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Feed, StopTime, Trip } from "./gtfs-rt";
-import { railDepartures, subwayArrivals, unknownLines } from "./mta";
+import { partialFeeds, railDepartures, subwayArrivals, unknownLines } from "./mta";
 
 const NOW = 1_797_000_000_000;
 const MIN = 60_000;
@@ -137,4 +137,19 @@ test("rail departures need the origin before the destination", () => {
     { tripId: "outbound", routeId: "1", departure: NOW + 5 * MIN, arrival: NOW + 21 * MIN, track: "17" },
     { tripId: "later", routeId: "4", departure: NOW + 9 * MIN, arrival: NOW + 29 * MIN },
   ]);
+});
+
+test("partial feeds keep what loaded and name the lines that did not", () => {
+  const loaded = feed(trip("a", "A", [at("A27S", 2), at("A55S", 30)]));
+  const failed: PromiseSettledResult<Feed> = { status: "rejected", reason: new Error("503") };
+
+  assert.deepEqual(
+    partialFeeds([
+      { lines: "1 2 3 4 5 6 7 S", result: failed },
+      { lines: "A C E S", result: { status: "fulfilled", value: loaded } },
+      { lines: "G", result: failed },
+    ]),
+    { feeds: [loaded], missing: ["1 2 3 4 5 6 7 S", "G"] }
+  );
+  assert.throws(() => partialFeeds([{ lines: "G", result: failed }]), /Transit data unavailable/);
 });

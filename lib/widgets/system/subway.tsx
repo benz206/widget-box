@@ -4,6 +4,7 @@ import {
   subwayKey,
   unknownLines,
   type Arrival,
+  type SubwayResponse,
   type Direction,
   type DirectionChoice,
 } from "@/lib/api/mta";
@@ -109,6 +110,11 @@ function ArrivalList({
   );
 }
 
+function MissingNote({ missing }: { missing: string[] }) {
+  if (missing.length === 0) return null;
+  return <div className="truncate text-[10px] text-tertiary">No data for {missing.join(", ")}</div>;
+}
+
 const LIMITS: Record<WidgetSize, { one: number; each: number }> = {
   small: { one: 3, each: 3 },
   medium: { one: 3, each: 3 },
@@ -127,7 +133,7 @@ function Arrivals({
   lines: string[];
 }) {
   const trip = { stationId: station.id, direction: choice, lines };
-  const { data, error, loading, updatedAt } = useRemote<Arrival[]>(
+  const { data, error, loading, updatedAt } = useRemote<SubwayResponse>(
     subwayKey(trip),
     () => fetchSubway(trip),
     REFRESH_MS
@@ -147,7 +153,7 @@ function Arrivals({
   }
 
   const nowMs = now.getTime();
-  const upcoming = data.filter((a) => a.time >= nowMs - GRACE_MS);
+  const upcoming = data.arrivals.filter((a) => a.time >= nowMs - GRACE_MS);
   const directions = shownDirections(station, choice);
   const limit = directions.length > 1 ? LIMITS[size].each : LIMITS[size].one;
   const sections = directions.map((direction) => ({
@@ -162,6 +168,7 @@ function Arrivals({
       <div className="flex h-full w-full flex-col">
         <WidgetHeader icon="train" label={station.name} accent={ACCENT} />
         <WidgetMessage>{error ?? NONE}</WidgetMessage>
+        <MissingNote missing={data.missing} />
         <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
@@ -181,6 +188,7 @@ function Arrivals({
             </div>
           ))}
         </div>
+        <MissingNote missing={data.missing} />
         <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
@@ -195,6 +203,7 @@ function Arrivals({
             <CompactRow key={section.direction} label={section.label} arrivals={section.arrivals} now={nowMs} />
           ))}
         </div>
+        <MissingNote missing={data.missing} />
         <StaleNote error={error} updatedAt={updatedAt} />
       </div>
     );
@@ -214,6 +223,7 @@ function Arrivals({
           </div>
         ))}
       </div>
+      <MissingNote missing={data.missing} />
       <StaleNote error={error} updatedAt={updatedAt} />
     </div>
   );
